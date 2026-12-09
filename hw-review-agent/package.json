@@ -1,0 +1,20 @@
+{
+  "name": "hw-review-agent",
+  "version": "0.1.0",
+  "description": "Rovo agent that reviews power-electronics designs (BOM + design parameters) in Jira and publishes findings to Confluence.",
+  "main": "index.js",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "sync-engine": "node scripts/sync-engine.mjs",
+    "test": "node --experimental-test-module-mocks --test test/handlers.test.mjs",
+    "lint": "forge lint"
+  },
+  "dependencies": {
+    "@forge/api": "^8.5.1-next.0",
+    "@forge/bridge": "^7.4.0",
+    "@forge/react": "^12.6.0",
+    "@forge/resolver": "^2.0.2",
+    "react": "^18.3.1"
+  }
+}

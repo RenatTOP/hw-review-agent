@@ -1,0 +1,11 @@
+Part type,Check,Commercial,Industrial,High-rel,Rationale
+Ceramic capacitor,Voltage,80 %,60 %,50 %,Class-II DC-bias loss
+C0G capacitor,Voltage,90 %,80 %,60 %,
+Polymer capacitor,Voltage,85 %,70 %,60 %,Field returns on 6.3 V polymer at 5 V rails
+Electrolytic capacitor,Ripple current,90 %,70 %,60 %,Lifetime at 105 °C
+Inductor,Isat,90 %,75 %,70 %,Isat drops with temperature
+Inductor,RMS current,90 %,80 %,70 %,
+MOSFET,Voltage,85 %,75 %,70 %,Switch-node ringing
+MOSFET,Tj margin,15 °C,30 °C,40 °C,
+Diode,Voltage,85 %,75 %,70 %,
+Resistor,Power,70 %,50 %,50 %,Hot spots near the switch node

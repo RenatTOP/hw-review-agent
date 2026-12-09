@@ -1,0 +1,7 @@
+"Reference","Value","Footprint","Datasheet","Qty","DNP","Description"
+"C1-C3","10uF 50V X7R","Capacitor_SMD:C_1210_3225Metric","~","3","","MLCC 10uF 50V X7R"
+"C5,C6","22uF 10V","Capacitor_SMD:C_1206_3216Metric","~","2","",""
+"L1","6.8uH","Inductor_SMD:L_7.3x7.3_H4.5","~","1","","Isat 7A Irms 8A DCR 18mOhm"
+"Q1","DS-N40-9M","Package_TO_SOT_SMD:TDSON-8-1","~","1","","N-MOSFET 40V 30A 9mOhm"
+"R5","2.2","Resistor_SMD:R_0603_1608Metric","~","1","",""
+"R7","0","Resistor_SMD:R_0603_1608Metric","~","1","DNP",""

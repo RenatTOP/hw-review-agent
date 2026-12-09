@@ -1,0 +1,28 @@
+Category,MPN,Value,Description,Technology,V_rated (V),I_rated (A),Isat (A),P_rated (W),Ripple_rated (A),Rds_on (mOhm),Qg (nC),tr (ns),tf (ns),RthJA (°C/W),Tjmax (°C),Vf (V),DCR (mOhm),ESR (mOhm)
+MOSFET,DEMO-NFET-30V-6M,30V N-MOSFET,"N-channel MOSFET 30 V 6 mOhm, PowerPAK 5x6",,30,40,,,,6,20,10,8,45,150,,,
+MOSFET,DEMO-NFET-40V-9M,40V N-MOSFET,"N-channel MOSFET 40 V 9 mOhm, PowerPAK 5x6",,40,30,,,,9,15,8,6,45,150,,,
+MOSFET,DEMO-NFET-60V-7M,60V N-MOSFET,"N-channel MOSFET 60 V 7 mOhm, PowerPAK 5x6",,60,35,,,,7,18,8,6,45,150,,,
+MOSFET,DEMO-NFET-60V-5M,60V N-MOSFET,"N-channel MOSFET 60 V 5 mOhm, PowerPAK 5x6",,60,40,,,,5,28,9,7,45,150,,,
+MOSFET,DEMO-NFET-80V-12M,80V N-MOSFET,"N-channel MOSFET 80 V 12 mOhm, PowerPAK 5x6",,80,30,,,,12,22,9,7,45,150,,,
+MOSFET,DEMO-NFET-100V-4M,100V N-MOSFET,"N-channel MOSFET 100 V 4 mOhm, TOLL",,100,60,,,,4,60,15,12,35,175,,,
+Diode,DEMO-DIODE-40V-BOOT,40V Schottky,Bootstrap Schottky 40 V 1 A,,40,1,,,,,,,,,,0.45,,
+Diode,DEMO-DIODE-100V-BOOT,100V Schottky,Bootstrap Schottky 100 V 1 A,,100,1,,,,,,,,,,0.6,,
+Diode,DEMO-SCHOTTKY-40V-3A,40V 3A Schottky,"Schottky rectifier 40 V 3 A, SMC",,40,3,,,,,,,,,,0.45,,
+Diode,DEMO-SCHOTTKY-60V-5A,60V 5A Schottky,"Schottky rectifier 60 V 5 A, PowerDI-5",,60,5,,,,,,,,,,0.5,,
+Inductor,DEMO-IND-6U8-7A,6.8uH,"Shielded power inductor 6.8 uH, Isat 7 A",,,8,7,,,,,,,,,,18,
+Inductor,DEMO-IND-6U8-10A,6.8uH,"Shielded power inductor 6.8 uH, Isat 10 A",,,9,10,,,,,,,,,,14,
+Inductor,DEMO-IND-6U8-12A,6.8uH,"Shielded power inductor 6.8 uH, Isat 12 A",,,11,12,,,,,,,,,,10,
+Inductor,DEMO-IND-4U7-12A,4.7uH,"Shielded power inductor 4.7 uH, Isat 12 A",,,11,12,,,,,,,,,,8,
+Inductor,DEMO-IND-10U-6A,10uH,"Shielded power inductor 10 uH, Isat 6 A",,,7,6,,,,,,,,,,22,
+Inductor,DEMO-IND-10U-9A,10uH,"Shielded power inductor 10 uH, Isat 9 A",,,8,9,,,,,,,,,,18,
+Capacitor,DEMO-MLCC-10U-25V-1210,10uF,MLCC 10 uF 25 V X7R 1210,X7R,25,,,,,,,,,,,,,3
+Capacitor,DEMO-MLCC-10U-50V-1210,10uF,MLCC 10 uF 50 V X7R 1210,X7R,50,,,,,,,,,,,,,3
+Capacitor,DEMO-MLCC-10U-100V-1210,10uF,MLCC 10 uF 100 V X7R 1210,X7R,100,,,,,,,,,,,,,3
+Capacitor,DEMO-MLCC-4U7-100V-1210,4.7uF,MLCC 4.7 uF 100 V X7R 1210,X7R,100,,,,,,,,,,,,,3
+Capacitor,DEMO-MLCC-22U-10V-1206,22uF,MLCC 22 uF 10 V X7R 1206,X7R,10,,,,,,,,,,,,,3
+Capacitor,DEMO-POLY-100U-6V3,100uF,Polymer aluminium 100 uF 6.3 V,Polymer,6.3,,,,2.5,,,,,,,,,15
+Capacitor,DEMO-POLY-100U-10V,100uF,Polymer aluminium 100 uF 10 V,Polymer,10,,,,2.8,,,,,,,,,12
+Resistor,DEMO-RES-2R2-0603,2R2,Thick film 2.2 Ohm 0.1 W 0603,,,,,0.1,,,,,,,,,,
+Resistor,DEMO-RES-2R2-1206,2R2,Thick film 2.2 Ohm 0.25 W 1206,,,,,0.25,,,,,,,,,,
+Resistor,DEMO-RES-2R2-2010,2R2,Thick film 2.2 Ohm 0.75 W 2010,,,,,0.75,,,,,,,,,,
+Resistor,DEMO-RES-2R2-2512,2R2,Thick film 2.2 Ohm 1 W 2512,,,,,1,,,,,,,,,,

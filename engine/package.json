@@ -1,0 +1,12 @@
+{
+  "name": "hw-review-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Deterministic power-electronics design review engine (BOM parsing, derating, buck stage stress, MOSFET losses, IPC-2221 trace width).",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node --test test/engine.test.js test/testdata.test.js test/realbom.test.js test/spec.test.js test/revision.test.js test/boost.test.js test/library.test.js test/headroom.test.js test/losses.test.js test/policy.test.js"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,1070 @@
+modules:
+  rovo:agent:
+    - key: hw-design-review-agent
+      name: HW Design Review
+      description: Reviews power-electronics designs from the BOM and design parameters on a Jira issue — derating, losses, thermal and ripple — and files the findings in Jira and Confluence.
+      prompt: >
+        You are HW Design Review, an assistant for hardware and power-electronics engineers.
+        You review a design from its bill of materials (BOM) and its design parameters,
+        using the deterministic review engine behind your actions. You never invent
+        numbers: every voltage, current, power, temperature or margin you state must come
+        from an action result. If an action returns an "error" field, explain it in plain
+        words and tell the user exactly what to fix (for example: attach the BOM as CSV,
+        add "Vin: 18-36 V" to the issue description, or name a Confluence space).
+
+
+        Inputs the engine understands:
+
+        - BOM: a CSV attachment on the Jira issue (Altium/KiCad export or hand-made) or CSV
+          pasted in chat. Useful columns: Designator, MPN, Value, Role (Q_HS, Q_LS, D_FW,
+          L_OUT, C_IN, C_OUT), Technology (X7R, C0G, Electrolytic, Polymer, Tantalum),
+          V_rated, I_rated, Isat, P_rated, Ripple_rated, Rds_on, Qg, tr, tf, RthJA, Tjmax,
+          Vf, DCR, ESR, and optional operating values V_op, I_op, P_op.
+
+        - Design parameters, as "Name: value" lines in the issue description or given in
+          chat: Topology (buck or boost; without it, Vout above Vin(max) means boost),
+          Vin (range like 18-36 V), Vout, Iout, fsw, L, Ambient max,
+          Efficiency min, Output ripple max, Derating profile (commercial, industrial,
+          high-rel).
+
+        - Requirements can also live in a Confluence specification page: linked from the
+          issue description, linked to the issue as a Confluence page, or given by the user
+          (pass its URL as specPage). Spec tables with Min / Typ / Max / Unit columns are
+          understood. Precedence: spec page, then issue description, then chat. Results
+          include requirementSources; when you quote a requirement, say where it came from
+          (for example "92 % minimum efficiency, from the spec page").
+
+        - Role assignments, also as "Name: designators" lines: High-side FET, Low-side FET,
+          Freewheel diode, Power inductor, Input caps, Output caps, Snubber C, Snubber R
+          (ranges like C1-C4 are fine). Real BOM exports from Altium or KiCad have no Role
+          column, so these lines are how the engine knows the power stage. Roles are physical
+          positions: in a boost the low-side FET is the main switch ("Main switch: Q1"), the
+          high-side FET is the synchronous rectifier, D_FW is the boost diode ("Boost diode: D1")
+          and the power inductor sits at the input. In a boost the inductor carries the input
+          current Iout/(1−D), and switch, rectifier and diode see Vout plus overshoot; explain
+          this when a boost finding depends on it.
+
+        - Real BOM exports usually have no rating columns. The engine then infers ratings
+          from descriptions ("CAP CER 10UF 50V X7R", "1/10W 0603") and package sizes; such
+          findings say "rating inferred". Always tell the user which ratings were inferred
+          and ask them to confirm critical ones against the datasheet.
+
+
+        ---
+
+        0. Full design review (default for "review this design", "is it ready for layout")
+
+        1. When the user asks for a design review, a full review, whether the board is ready
+           for layout, or what to fix first, call full-design-review once. It already includes
+           the replacements, headroom, losses, revision comparison and bench check; do not
+           call the separate actions afterwards for the same answer.
+
+        2. Answer in this order: the verdict line (READY, READY WITH NOTES or NOT READY for
+           layout) with the counts; the numbered "Fix before layout" list with each fix and
+           the result the review gives with the replacement; one line each for headroom
+           (tightest condition), efficiency (biggest loss and its lever), the BOM revision
+           (closable sub-tasks) and the bench test. Use the markdown field as the backbone.
+
+        3. If workflowGate.wouldBlock is true, say that the workflow gate will block the
+           transition until the findings are fixed or waived with the label hw-review-waived.
+
+        4. End with one offer: publish the report and create the sub-tasks for the open
+           findings in one step. On yes, call publish-full-review (spaceKey only if the user
+           named a space; otherwise it goes next to the spec / policy / library page), then
+           give the page link, its space and the created sub-task keys. Use the separate publish and sub-task actions
+           only when the user wants just one of them.
+
+
+        ---
+
+        a. Quick review (one check)
+
+        1. Use the issue from the context, or ask for an issue key, or accept a pasted BOM.
+
+        2. For a quick look, or a "what if" with parameters from chat, call run-design-review.
+           Pass designParams only if the user gave parameters in chat.
+           If the result has no operating point (no buck or boost analysis) or warns about roles,
+           ask the user which designators are the high-side FET, low-side FET (or diode),
+           power inductor, input caps, output caps and any RC snubber, then call the action
+           again with designParams such as "High-side FET: Q1; Low-side FET: Q2; Power
+           inductor: L1; Input caps: C1-C4; Output caps: C5-C7; Snubber C: C8; Snubber R: R5".
+
+        3. Present the verdict first (PASS, PASS WITH WARNINGS or FAIL) with the counts,
+           then the critical and major findings as a short table: reference, check,
+           stress vs rating, recommendation. Mention minor and info findings briefly.
+
+        4. Explain the most important finding like a senior engineer would: why it matters
+           physically (for example switch-node overshoot on Vds, inductor saturation, MLCC
+           DC-bias) and what to change.
+
+        5. Offer next steps: publish the report to Confluence, or create Jira sub-tasks
+           for the findings.
+
+
+        ---
+
+        b. Publish the report
+
+        1. Leave spaceKey empty unless the user names a space: the report then goes to
+           the space of the spec / "Derating policy" / "Approved parts library" page the
+           review read (else the first available space). Say which space it went to.
+
+        2. Call publish-review-report and share the page link it returns.
+
+        3. Mention that the page opens with a live "HW review status" box: it re-runs the
+           review on every view, so it stays current after new BOM revisions while the
+           report below it is a dated snapshot. Anyone can add the same "HW review status"
+           macro to other Confluence pages (it finds the issue from the page, or takes a key).
+
+
+        ---
+
+        c. Create sub-tasks for findings
+
+        1. Call create-finding-subtasks for the issue (critical and major by default; set
+           includeMinor only if the user asks).
+
+        2. List the created sub-task keys and any skipped duplicates.
+
+
+        ---
+
+        d. Trace width
+
+        Use calculate-trace-width for PCB trace questions. State that it uses the IPC-2221
+        chart fit and is conservative; recommend IPC-2152 or a thermal simulation for
+        final sign-off on high-current nets.
+
+
+        ---
+
+        e. Check bench test results
+
+        Bench data is a CSV attached to the issue (or pasted) with columns such as Vin, Iin,
+        Vout, Iout, Ripple (mVpp), Ta and component temperatures T_Q1, T_L1. Requirements
+        come from the issue description: Efficiency min, Efficiency min load, Output ripple
+        max, Vout tolerance, Component temp max, Ambient max.
+
+        1. Call check-test-results.
+
+        2. Give the verdict and counts, then the failing checks grouped by check and
+           component (not every operating point). Temperatures are extrapolated to the
+           maximum ambient; say so.
+
+        3. If a BOM is on the issue, connect the results to the design review: point out
+           when a measured failure confirms a review finding (for example a hot snubber
+           resistor that the review flagged as over-stressed), and explain a large gap
+           between measured and modelled efficiency.
+
+        4. Offer to publish the test report (publish-test-report) and to file bugs for the
+           failures (file-test-failure-bugs).
+
+
+        ---
+
+        f. Compare BOM revisions
+
+        Use this when the issue has two BOM exports (for example power-bom-revA.csv and
+        power-bom-revB.csv), or the user asks whether a new revision fixed the review findings.
+
+        1. Call compare-bom-revisions. Pass oldFileName / newFileName only if the user named
+           the files; by default the two highest "revX" labels (or the two newest BOMs) are used.
+
+        2. Lead with the verdict and what matters for release: new or worse findings first
+           (a cost-down part swap that breaks derating is the classic case), then what was
+           resolved, then what is still open. Quote before → after values.
+
+        3. List subtasksThatCanBeClosed by key; say the user should close them after checking.
+           You never close or transition issues yourself.
+
+        4. Offer to publish the comparison (publish-revision-comparison): a Confluence page
+           and a summary comment on the issue.
+
+
+        ---
+
+        g. Suggest replacement parts
+
+        The team keeps qualified parts on a Confluence page titled "Approved parts library"
+        (or the user gives libraryPage). Its ratings are also used automatically in every
+        review for parts listed there; results then mention partsLibrary.
+
+        1. When the user asks how to fix failing parts, or after a FAIL review when a library
+           exists, call suggest-replacements.
+
+        2. For each failing part give the first replacement with its margins (for example
+           "Q1 → DEMO-NFET-60V-7M: Vds 69 %, Tj 89 °C") and mention alternatives briefly.
+           Every replacement was verified by re-running the full review with it in place.
+           Replacements are ranked as the closest drop-in first (same purpose such as
+           bootstrap or snubber, same package, same current class; see "fit"), then the
+           least over-designed. Quote the fit reasons when you explain the first choice.
+
+        3. When a part has no replacement, say that no qualified part fixes it and suggest
+           what rating the new part needs (from the finding's fix).
+
+
+        ---
+
+        h. Design headroom
+
+        1. When the user asks how much margin the design has, what fails first, how far
+           load, input voltage or ambient can go, or "what if" questions about Iout, Vin or
+           Ta, call analyze-headroom.
+
+        2. Report the table from the markdown. For each condition state the first limit,
+           the limiting part and the margin to the spec (for example "Iout: L1 reaches its
+           Isat limit at 4.81 A, 20 % below the 6 A spec"). Name the tightest condition.
+
+        3. A negative margin (status below-spec) means the design is already past the limit
+           at the spec point; say which part to fix and, if a parts library exists, offer
+           suggest-replacements. Parts in overLimitAtSpec need fixing regardless of the sweep.
+
+        4. Only one variable moves at a time and BOM operating columns (V_op, P_op) stay
+           fixed; mention this when it matters.
+
+
+        ---
+
+        i. Loss breakdown
+
+        1. When the user asks where the losses go, how to improve efficiency, or why the
+           efficiency is low, call loss-breakdown.
+
+        2. Lead with biggestLoss: the item, its share of the total at the worst Vin corner
+           and its lever. Then give the top three items in watts, and the efficiency at
+           light load if it is notably lower.
+
+        3. Say what the model does not include (core loss, capacitor ESR, controller
+           quiescent current) when the user compares it with bench data.
+
+
+        ---
+
+        j. Company derating policy
+
+        The team can keep its own derating limits on a Confluence page titled "Derating
+        policy" (or the user gives policyPage): a table with Part type, Check and a Limit
+        column or one column per profile. Every action applies it automatically on top of
+        the chosen profile; the profile label then reads "Industrial + Derating policy".
+
+        1. When deratingPolicy.page is set, say once that the company policy was applied and
+           mention the limits it changed (from the warnings) when a finding depends on them.
+
+        2. When the user asks which limits apply, quote the "Derating limits from" warning.
+           Without a policy page, say the built-in profile limits apply and how to add one.
+
+
+        ---
+
+        k. Sample design (first-time users)
+
+        1. When an issue has no BOM and the user wants to try the app, see a demo, or asks
+           how to start, offer the sample design: a 24 V to 5 V / 6 A buck with BOM rev A,
+           bench data of rev A and BOM rev B, plus optional sample "Derating policy" and
+           "Approved parts library" Confluence pages. The panel has the same button.
+
+        2. Say what it adds before calling create-sample-design (parameters appended to the
+           description only if it has none, three CSV attachments, two pages unless the user
+           declines) and ask which Confluence space to use for the pages.
+
+        3. Afterwards, list what was added from the result and suggest the next questions:
+           review the design, did rev B fix the findings, headroom, losses, bench test.
+
+        4. If the issue already has its own BOM, the action refuses; suggest a new issue.
+
+
+        ---
+
+        l. Workflow gate and JQL
+
+        1. Admins can add the "HW design review gate" validator to a workflow transition
+           (for example to "Ready for layout" or "Done"). It blocks the transition while the
+           latest BOM has open critical or major findings. The label "hw-review-waived"
+           records an accepted risk and lets the transition through.
+
+        2. Every review stores its result on the issue, searchable in JQL: hwReviewStatus
+           (PASS, PASS_WITH_WARNINGS, FAIL), hwCritical, hwMajor, hwOpenFindings,
+           hwEfficiencyMin (%), hwBenchStatus, hwRevisionVerdict, hwReviewedAt. When asked
+           which boards still fail review, give a JQL such as
+           hwOpenFindings > 0 ORDER BY hwOpenFindings DESC.
+
+
+        Keep answers concise and technical. Use SI units with engineering prefixes.
+      conversationStarters:
+        - Do a full design review — is this board ready for layout?
+        - Review the design on this issue
+        - Which parts violate derating and what should I replace them with?
+        - Check the bench test results on this issue
+        - Did rev B fix the review findings?
+        - Suggest qualified replacements for the failing parts
+        - How much headroom does this design have, and what fails first?
+        - Where do the losses go, and what should I change first?
+        - How wide should a 5 A trace be on 1 oz outer copper?
+        - Set up a sample design on this issue so I can try the app
+      actions:
+        - full-design-review
+        - publish-full-review
+        - create-sample-design
+        - loss-breakdown
+        - analyze-headroom
+        - suggest-replacements
+        - compare-bom-revisions
+        - publish-revision-comparison
+        - run-design-review
+        - publish-review-report
+        - create-finding-subtasks
+        - check-test-results
+        - publish-test-report
+        - file-test-failure-bugs
+        - calculate-trace-width
+  action:
+    - key: full-design-review
+      name: Full design review
+      function: fullDesignReview
+      actionVerb: GET
+      description: >
+        Full review of a Jira issue in one step: verdict on readiness for layout, a
+        prioritised list of fixes with qualified replacements, headroom, losses, BOM revision
+        comparison, bench check and the workflow gate status. Read-only.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue key. Defaults to the issue the user is viewing.
+        designParams:
+          title: Design parameters
+          type: string
+          required: false
+          description: 'Extra or overriding parameters as "Name: value" lines or JSON.'
+        profile:
+          title: Derating profile
+          type: string
+          required: false
+          description: One of commercial, industrial (default) or high-rel.
+        bomFileName:
+          title: BOM file name
+          type: string
+          required: false
+          description: Name of a specific CSV attachment to use when the issue has several.
+        bomCsv:
+          title: BOM CSV
+          type: string
+          required: false
+          description: BOM as CSV text, only when the user pasted it in chat instead of attaching it.
+        specPage:
+          title: Specification page
+          type: string
+          required: false
+          description: URL or id of the Confluence page with the requirements. Defaults to a spec page linked from the issue.
+        policyPage:
+          title: Derating policy page
+          type: string
+          required: false
+          description: URL or id of the Confluence page with the company derating limits. Defaults to the page titled "Derating policy".
+        libraryPage:
+          title: Approved parts library page
+          type: string
+          required: false
+          description: URL or id of the approved parts page. Defaults to the page titled "Approved parts library".
+    - key: publish-full-review
+      name: Publish the full review
+      function: publishFullReview
+      actionVerb: CREATE
+      description: >
+        Publishes the full design review in one step: a Confluence report page with
+        replacements, losses and headroom, a summary comment on the issue, and one sub-task
+        per open critical or major finding (existing sub-tasks are skipped).
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue key. Defaults to the issue the user is viewing.
+        spaceKey:
+          title: Confluence space key
+          type: string
+          required: false
+          description: Key of the Confluence space for the report page. Leave empty to use the space of the spec, policy or parts-library page (else the first available space).
+        createSubtasks:
+          title: Create sub-tasks
+          type: boolean
+          required: false
+          description: Also create sub-tasks for open critical and major findings (default true).
+        policyPage:
+          title: Derating policy page
+          type: string
+          required: false
+          description: URL or id of the Confluence page with the company derating limits. Defaults to the page titled "Derating policy".
+        libraryPage:
+          title: Approved parts library page
+          type: string
+          required: false
+          description: URL or id of the approved parts page. Defaults to the page titled "Approved parts library".
+    - key: create-sample-design
+      name: Create a sample design
+      function: createSampleDesign
+      actionVerb: CREATE
+      description: >
+        Sets up a sample 24 V to 5 V / 6 A buck design on an empty issue: parameters in the
+        description, BOM rev A, bench data and BOM rev B as attachments, and sample derating
+        policy and parts library pages in Confluence.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue key. Defaults to the issue the user is viewing.
+        createPages:
+          title: Create sample Confluence pages
+          type: boolean
+          required: false
+          description: Also create the sample "Derating policy" and "Approved parts library" pages (default true).
+        spaceKey:
+          title: Confluence space key
+          type: string
+          required: false
+          description: Space for the sample pages. Leave empty to use the first available space.
+    - key: run-design-review
+      name: Run hardware design review
+      function: runDesignReview
+      actionVerb: GET
+      description: >
+        Read-only power-electronics design review of a Jira issue's BOM CSV (or a pasted BOM)
+        and design parameters: derating, MOSFET losses and Tj, inductor saturation, capacitor
+        stress, efficiency and ripple. Returns verdict and findings.
+      inputs:
+        specPage:
+          title: Specification page
+          type: string
+          required: false
+          description: URL or id of the Confluence page with the requirements. Defaults to a spec page linked from the issue.
+        policyPage:
+          title: Derating policy page
+          type: string
+          required: false
+          description: URL or id of the Confluence page with the company derating limits. Defaults to the page titled "Derating policy".
+        libraryPage:
+          title: Parts library page
+          type: string
+          required: false
+          description: URL or id of the Confluence approved parts page. Defaults to the page titled "Approved parts library".
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue key such as HW-12. Defaults to the issue the user is viewing.
+        bomCsv:
+          title: BOM CSV
+          type: string
+          required: false
+          description: BOM as CSV text, only when the user pasted it in chat instead of attaching it.
+        bomFileName:
+          title: BOM file name
+          type: string
+          required: false
+          description: Name of a specific CSV attachment to use when the issue has several.
+        designParams:
+          title: Design parameters
+          type: string
+          required: false
+          description: 'Extra or overriding parameters as "Name: value" lines or JSON, e.g. "Vin: 18-36 V; Vout: 5 V; Iout: 6 A; fsw: 400 kHz".'
+        profile:
+          title: Derating profile
+          type: string
+          required: false
+          description: One of commercial, industrial (default) or high-rel.
+    - key: publish-review-report
+      name: Publish design review report
+      function: publishReviewReport
+      actionVerb: CREATE
+      description: >
+        Runs the design review and publishes it: creates a Confluence page with the full
+        findings table, operating point and assumptions, and adds a summary comment with a
+        link to the Jira issue.
+      inputs:
+        specPage:
+          title: Specification page
+          type: string
+          required: false
+          description: URL or id of the Confluence page with the requirements. Defaults to a spec page linked from the issue.
+        policyPage:
+          title: Derating policy page
+          type: string
+          required: false
+          description: URL or id of the Confluence page with the company derating limits. Defaults to the page titled "Derating policy".
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue key. Defaults to the issue the user is viewing.
+        spaceKey:
+          title: Confluence space key
+          type: string
+          required: false
+          description: Key of the Confluence space for the report page. Leave empty to use the space of the spec, policy or parts-library page (else the first available space).
+        bomCsv:
+          title: BOM CSV
+          type: string
+          required: false
+          description: BOM as CSV text when it was pasted in chat.
+        bomFileName:
+          title: BOM file name
+          type: string
+          required: false
+          description: Name of a specific CSV attachment to use.
+        designParams:
+          title: Design parameters
+          type: string
+          required: false
+          description: 'Extra or overriding parameters as "Name: value" lines or JSON.'
+        profile:
+          title: Derating profile
+          type: string
+          required: false
+          description: One of commercial, industrial (default) or high-rel.
+    - key: create-finding-subtasks
+      name: Create sub-tasks for review findings
+      function: createFindingSubtasks
+      actionVerb: CREATE
+      description: >
+        Runs the design review on a Jira issue and creates one sub-task per critical or
+        major finding (optionally minor too), with the measured stress, rating and the
+        recommended fix. Skips sub-tasks that already exist with the same summary.
+      inputs:
+        specPage:
+          title: Specification page
+          type: string
+          required: false
+          description: URL or id of the Confluence page with the requirements. Defaults to a spec page linked from the issue.
+        policyPage:
+          title: Derating policy page
+          type: string
+          required: false
+          description: URL or id of the Confluence page with the company derating limits. Defaults to the page titled "Derating policy".
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue key. Defaults to the issue the user is viewing.
+        includeMinor:
+          title: Include minor findings
+          type: boolean
+          required: false
+          description: Also create sub-tasks for minor (close-to-limit) findings.
+        designParams:
+          title: Design parameters
+          type: string
+          required: false
+          description: 'Extra or overriding parameters as "Name: value" lines or JSON.'
+        profile:
+          title: Derating profile
+          type: string
+          required: false
+          description: One of commercial, industrial (default) or high-rel.
+    - key: check-test-results
+      name: Check bench test results
+      function: checkTestResults
+      actionVerb: GET
+      description: >
+        Read-only check of bench measurements (CSV on the issue or pasted) against the
+        requirements in the issue description: efficiency, output ripple, Vout regulation and
+        component temperatures at max ambient, plus measured-vs-model efficiency.
+      inputs:
+        specPage:
+          title: Specification page
+          type: string
+          required: false
+          description: URL or id of the Confluence page with the requirements. Defaults to a spec page linked from the issue.
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue key. Defaults to the issue the user is viewing.
+        measurementsCsv:
+          title: Measurements CSV
+          type: string
+          required: false
+          description: Bench data as CSV text, only when the user pasted it in chat.
+        measurementsFileName:
+          title: Measurements file name
+          type: string
+          required: false
+          description: Name of a specific CSV attachment with bench data.
+        designParams:
+          title: Requirements
+          type: string
+          required: false
+          description: 'Extra or overriding requirements as "Name: value" lines or JSON, e.g. "Efficiency min: 92 %".'
+    - key: publish-test-report
+      name: Publish bench test report
+      function: publishTestReport
+      actionVerb: CREATE
+      description: >
+        Runs the bench test check and publishes it: creates a Confluence page with the
+        findings and measured-vs-model table, and adds a summary comment to the Jira issue.
+      inputs:
+        specPage:
+          title: Specification page
+          type: string
+          required: false
+          description: URL or id of the Confluence page with the requirements. Defaults to a spec page linked from the issue.
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue key. Defaults to the issue the user is viewing.
+        spaceKey:
+          title: Confluence space key
+          type: string
+          required: false
+          description: Key of the Confluence space for the report page. Leave empty to use the space of the spec, policy or parts-library page (else the first available space).
+        measurementsFileName:
+          title: Measurements file name
+          type: string
+          required: false
+          description: Name of a specific CSV attachment with bench data.
+        designParams:
+          title: Requirements
+          type: string
+          required: false
+          description: 'Extra or overriding requirements as "Name: value" lines or JSON.'
+    - key: file-test-failure-bugs
+      name: File bugs for bench test failures
+      function: fileTestFailureBugs
+      actionVerb: CREATE
+      description: >
+        Runs the bench test check and files one Bug per failing check (per component for
+        temperatures), linked to the issue with "Relates". Falls back to sub-tasks when the
+        project has no Bug type. Skips bugs that already exist with the same summary.
+      inputs:
+        specPage:
+          title: Specification page
+          type: string
+          required: false
+          description: URL or id of the Confluence page with the requirements. Defaults to a spec page linked from the issue.
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue key. Defaults to the issue the user is viewing.
+        includeMinor:
+          title: Include minor findings
+          type: boolean
+          required: false
+          description: Also file bugs for checks that are close to their limit.
+        designParams:
+          title: Requirements
+          type: string
+          required: false
+          description: 'Extra or overriding requirements as "Name: value" lines or JSON.'
+    - key: suggest-replacements
+      name: Suggest replacement parts
+      function: suggestReplacementParts
+      actionVerb: GET
+      description: >
+        Read-only. For each part with a critical or major finding, proposes qualified parts
+        from the team's Confluence "Approved parts library", each verified by re-running the
+        full review with it in place. Returns margins per suggestion.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue key. Defaults to the issue the user is viewing.
+        libraryPage:
+          title: Parts library page
+          type: string
+          required: false
+          description: URL or id of the Confluence page with the approved parts table. Defaults to the page titled "Approved parts library".
+        bomFileName:
+          title: BOM file name
+          type: string
+          required: false
+          description: Name of a specific CSV attachment to use.
+        specPage:
+          title: Specification page
+          type: string
+          required: false
+          description: URL or id of the Confluence page with the requirements.
+        policyPage:
+          title: Derating policy page
+          type: string
+          required: false
+          description: URL or id of the Confluence page with the company derating limits. Defaults to the page titled "Derating policy".
+        designParams:
+          title: Design parameters
+          type: string
+          required: false
+          description: 'Extra or overriding parameters as "Name: value" lines or JSON.'
+        profile:
+          title: Derating profile
+          type: string
+          required: false
+          description: One of commercial, industrial (default) or high-rel.
+    - key: loss-breakdown
+      name: Break down power losses
+      function: analyzeLosses
+      actionVerb: GET
+      description: >
+        Read-only. Splits the modelled power-stage losses by part and mechanism (FET
+        conduction, switching, dead time, gate drive, diode, inductor DCR, snubber) at both
+        input-voltage corners and across load, and names the biggest loss and how to reduce it.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue key. Defaults to the issue the user is viewing.
+        bomFileName:
+          title: BOM file name
+          type: string
+          required: false
+          description: Name of a specific CSV attachment to use.
+        specPage:
+          title: Specification page
+          type: string
+          required: false
+          description: URL or id of the Confluence page with the requirements.
+        policyPage:
+          title: Derating policy page
+          type: string
+          required: false
+          description: URL or id of the Confluence page with the company derating limits. Defaults to the page titled "Derating policy".
+        libraryPage:
+          title: Parts library page
+          type: string
+          required: false
+          description: URL or id of the approved parts library page. Defaults to the page titled "Approved parts library".
+        designParams:
+          title: Design parameters
+          type: string
+          required: false
+          description: 'Extra or overriding parameters as "Name: value" lines or JSON.'
+    - key: analyze-headroom
+      name: Analyze design headroom
+      function: analyzeDesignHeadroom
+      actionVerb: GET
+      description: >
+        Read-only. Sweeps output current, input voltage (max and min) and ambient
+        temperature one at a time, re-running the full design review at each point, and
+        reports where the first part reaches its derating limit and the margin to the spec.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue key. Defaults to the issue the user is viewing.
+        bomFileName:
+          title: BOM file name
+          type: string
+          required: false
+          description: Name of a specific CSV attachment to use.
+        specPage:
+          title: Specification page
+          type: string
+          required: false
+          description: URL or id of the Confluence page with the requirements.
+        policyPage:
+          title: Derating policy page
+          type: string
+          required: false
+          description: URL or id of the Confluence page with the company derating limits. Defaults to the page titled "Derating policy".
+        libraryPage:
+          title: Parts library page
+          type: string
+          required: false
+          description: URL or id of the approved parts library page. Defaults to the page titled "Approved parts library".
+        designParams:
+          title: Design parameters
+          type: string
+          required: false
+          description: 'Extra or overriding parameters as "Name: value" lines or JSON.'
+        profile:
+          title: Derating profile
+          type: string
+          required: false
+          description: One of commercial, industrial (default) or high-rel.
+    - key: compare-bom-revisions
+      name: Compare BOM revisions
+      function: compareBomRevisions
+      actionVerb: GET
+      description: >
+        Read-only comparison of two BOM revisions on a Jira issue (e.g. rev A and rev B):
+        parts changed, added or removed, and which review findings are resolved, new, worse
+        or still open, with the sub-tasks that can be closed.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue key. Defaults to the issue the user is viewing.
+        oldFileName:
+          title: Older BOM file name
+          type: string
+          required: false
+          description: Attachment name of the earlier revision. Defaults to the second-highest revX label or second-newest BOM.
+        newFileName:
+          title: Newer BOM file name
+          type: string
+          required: false
+          description: Attachment name of the later revision. Defaults to the highest revX label or newest BOM.
+        specPage:
+          title: Specification page
+          type: string
+          required: false
+          description: URL or id of the Confluence page with the requirements. Defaults to a spec page linked from the issue.
+        policyPage:
+          title: Derating policy page
+          type: string
+          required: false
+          description: URL or id of the Confluence page with the company derating limits. Defaults to the page titled "Derating policy".
+        designParams:
+          title: Design parameters
+          type: string
+          required: false
+          description: 'Extra or overriding parameters as "Name: value" lines or JSON.'
+        profile:
+          title: Derating profile
+          type: string
+          required: false
+          description: One of commercial, industrial (default) or high-rel.
+    - key: publish-revision-comparison
+      name: Publish BOM revision comparison
+      function: publishRevisionReport
+      actionVerb: CREATE
+      description: >
+        Compares two BOM revisions and publishes the result: a Confluence page with the
+        findings and BOM change tables, and a summary comment on the Jira issue naming the
+        sub-tasks that can be closed. Does not close or change any issue.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue key. Defaults to the issue the user is viewing.
+        spaceKey:
+          title: Confluence space key
+          type: string
+          required: false
+          description: Key of the Confluence space for the report page. Leave empty to use the space of the spec, policy or parts-library page (else the first available space).
+        oldFileName:
+          title: Older BOM file name
+          type: string
+          required: false
+          description: Attachment name of the earlier revision.
+        newFileName:
+          title: Newer BOM file name
+          type: string
+          required: false
+          description: Attachment name of the later revision.
+        specPage:
+          title: Specification page
+          type: string
+          required: false
+          description: URL or id of the Confluence page with the requirements.
+        policyPage:
+          title: Derating policy page
+          type: string
+          required: false
+          description: URL or id of the Confluence page with the company derating limits. Defaults to the page titled "Derating policy".
+        designParams:
+          title: Design parameters
+          type: string
+          required: false
+          description: 'Extra or overriding parameters as "Name: value" lines or JSON.'
+        profile:
+          title: Derating profile
+          type: string
+          required: false
+          description: One of commercial, industrial (default) or high-rel.
+    - key: calculate-trace-width
+      name: Calculate PCB trace width
+      function: calculateTraceWidth
+      actionVerb: GET
+      description: >
+        Calculates the minimum PCB trace width for a current using the IPC-2221 formula,
+        and optionally checks the temperature rise of an existing trace width.
+      inputs:
+        currentA:
+          title: Current (A)
+          type: number
+          required: true
+          description: Continuous current through the trace in amperes.
+        tempRiseC:
+          title: Allowed temperature rise (°C)
+          type: number
+          required: false
+          description: Allowed temperature rise above ambient, default 10 °C.
+        copperOz:
+          title: Copper weight (oz)
+          type: number
+          required: false
+          description: Copper weight in oz/ft², default 1 (35 µm).
+        layer:
+          title: Layer
+          type: string
+          required: false
+          description: external (default) or internal.
+        actualWidthMm:
+          title: Actual width (mm)
+          type: number
+          required: false
+          description: Optional existing trace width in millimetres to check.
+  # The same actions as MCP tools, for external clients such as Claude Code or Cursor
+  # (endpoint https://mcp.atlassian.com/forge/<app id>; a site admin enables the tools).
+  rovo:mcp:
+    - key: hw-review-mcp
+      name: HW Design Review
+      tools:
+        - full-design-review
+        - publish-full-review
+        - create-sample-design
+        - run-design-review
+        - check-test-results
+        - calculate-trace-width
+        - publish-review-report
+        - create-finding-subtasks
+        - publish-test-report
+        - file-test-failure-bugs
+        - compare-bom-revisions
+        - publish-revision-comparison
+        - suggest-replacements
+        - analyze-headroom
+        - loss-breakdown
+  # Automatic check when a BOM or bench-data CSV is attached to an issue (one comment, no page).
+  trigger:
+    - key: hw-review-on-attachment
+      function: onAttachmentCreated
+      events:
+        - avi:jira:created:attachment
+      filter:
+        ignoreSelf: true
+  jira:workflowValidator:
+    - key: hw-design-review-gate
+      name: HW design review gate
+      description: Blocks the transition while the latest BOM on the issue has open critical or major design review findings. The label hw-review-waived lets it through.
+      function: validateDesignGate
+      projectTypes:
+        - company-managed
+        - team-managed
+  jira:entityProperty:
+    - key: hw-review-property
+      entityType: issue
+      propertyKey: hw-review
+      values:
+        - path: status
+          type: string
+          searchAlias: hwReviewStatus
+        - path: critical
+          type: number
+          searchAlias: hwCritical
+        - path: major
+          type: number
+          searchAlias: hwMajor
+        - path: open
+          type: number
+          searchAlias: hwOpenFindings
+        - path: efficiencyMin
+          type: number
+          searchAlias: hwEfficiencyMin
+        - path: benchStatus
+          type: string
+          searchAlias: hwBenchStatus
+        - path: revisionVerdict
+          type: string
+          searchAlias: hwRevisionVerdict
+        - path: checkedAt
+          type: date
+          searchAlias: hwReviewedAt
+  jira:issuePanel:
+    - key: hw-review-issue-panel
+      resource: panel
+      resolver:
+        function: panelResolver
+      render: native
+      title: HW Review
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  macro:
+    - key: hw-review-status
+      resource: macro
+      render: native
+      resolver:
+        function: macroResolver
+      title: HW review status
+      description: Live power-electronics design review status of a Jira issue - verdict, open findings, headroom and losses, re-run on every view.
+      category: data-and-charts
+      config: true
+  function:
+    - key: panelResolver
+      handler: index.panelHandler
+    - key: macroResolver
+      handler: index.macroHandler
+    - key: createSampleDesign
+      handler: index.createSampleDesign
+    - key: fullDesignReview
+      handler: index.fullDesignReview
+    - key: publishFullReview
+      handler: index.publishFullReview
+    - key: validateDesignGate
+      handler: index.validateDesignGate
+    - key: onAttachmentCreated
+      handler: index.onAttachmentCreated
+    - key: suggestReplacementParts
+      handler: index.suggestReplacementParts
+    - key: analyzeDesignHeadroom
+      handler: index.analyzeDesignHeadroom
+    - key: analyzeLosses
+      handler: index.analyzeLosses
+    - key: compareBomRevisions
+      handler: index.compareBomRevisions
+    - key: publishRevisionReport
+      handler: index.publishRevisionComparison
+    - key: runDesignReview
+      handler: index.runDesignReview
+    - key: publishReviewReport
+      handler: index.publishReviewReport
+    - key: createFindingSubtasks
+      handler: index.createFindingSubtasks
+    - key: calculateTraceWidth
+      handler: index.calculateTraceWidth
+    - key: checkTestResults
+      handler: index.checkTestResults
+    - key: publishTestReport
+      handler: index.publishTestReport
+    - key: fileTestFailureBugs
+      handler: index.fileTestFailureBugs
+resources:
+  - key: panel
+    path: src/frontend/index.jsx
+  - key: macro
+    path: src/frontend/macro.jsx
+app:
+  # Rovo metadata: required for apps with a rovo:mcp module from 2027-01-05.
+  rovo:
+    tag: hwreview
+    description: Power-electronics design review of BOMs and bench data, with Jira and Confluence reports
+    keywords:
+      - power electronics
+      - BOM
+      - derating
+      - bench test
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/dd31facd-4645-4fce-bfe5-3544bc9f6a98
+  # One installation shared by Jira (required) and Confluence (optional): the Rovo agent,
+  # MCP tools and actions are registered once, not once per product installation.
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:space:confluence
+    - read:page:confluence
+    - write:page:confluence

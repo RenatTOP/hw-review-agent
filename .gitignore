@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Forge CLI and build output
+.forge/
+dist/
+*.log
+
+# Local environment and secrets
+.env
+.env.*
+
+# Editor / OS noise
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Forge template guidance for coding assistants (not part of the app)
+hw-review-agent/AGENTS.md
+
+# Private checklist for the developer console form
+docs/DISTRIBUTION.md

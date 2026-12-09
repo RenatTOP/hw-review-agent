@@ -1,0 +1,11 @@
+{
+  "Topology": "buck",
+  "Vin": "18-36 V",
+  "Vout": "5 V",
+  "Iout": "6 A",
+  "fsw": "400 kHz",
+  "Ambient max": "60 °C",
+  "Efficiency min": "92 %",
+  "Output ripple max": "50 mV",
+  "Derating profile": "industrial"
+}

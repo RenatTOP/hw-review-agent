@@ -1,0 +1,9 @@
+Designator,Qty,MPN,Value,Description,Role,Technology,V_rated (V),I_rated (A),Isat (A),P_rated (W),Ripple_rated (A),Rds_on (mOhm),Qg (nC),tr (ns),tf (ns),RthJA (°C/W),Tjmax (°C),Vf (V),DCR (mOhm),ESR (mOhm),V_op (V),P_op (W)
+U1,1,DEMO-BOOSTCTL-40,Boost controller,40 V non-synchronous boost controller,,,40,,,,,,,,,,,,,,24,
+Q1,1,DEMO-NFET-30V-6M,30V N-MOSFET,"N-channel MOSFET 30 V 6 mOhm, PowerPAK 5x6 (main switch)",Q_LS,,30,40,,,,6,20,10,8,45,150,,,,,
+D1,1,DEMO-SCHOTTKY-40V-3A,40V 3A Schottky,"Schottky rectifier 40 V 3 A, SMC (boost diode)",D_FW,,40,3,,,,,,,,,,0.45,,,,
+L1,1,DEMO-IND-10U-6A,10uH,"Shielded power inductor 10 uH, Isat 6 A",L_OUT,,,7,6,,,,,,,,,,22,,,
+"C1,C2",2,DEMO-MLCC-10U-25V-1210,10uF,"MLCC 10 uF 25 V X7R 1210",C_IN,X7R,25,,,,,,,,,,,,,3,,
+"C3,C4",2,DEMO-MLCC-10U-50V-1210,10uF,"MLCC 10 uF 50 V X7R 1210",C_OUT,X7R,50,,,,,,,,,,,,,3,,
+C5,1,DEMO-ECAP-220U-35V,220uF,"Aluminium electrolytic 220 uF 35 V",C_OUT,Electrolytic,35,,,,0.9,,,,,,,,,120,,
+"R1,R2",2,DEMO-RES-0603,100k,"Thick film 0603 0.1 W (feedback divider)",,,,,,0.1,,,,,,,,,,,,0.0002

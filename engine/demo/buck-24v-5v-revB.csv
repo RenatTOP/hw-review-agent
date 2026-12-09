@@ -1,0 +1,14 @@
+Designator,Qty,MPN,Value,Description,Role,Technology,V_rated (V),I_rated (A),Isat (A),P_rated (W),Ripple_rated (A),Rds_on (mOhm),Qg (nC),tr (ns),tf (ns),RthJA (°C/W),Tjmax (°C),Vf (V),DCR (mOhm),ESR (mOhm),V_op (V),P_op (W)
+U1,1,DEMO-BUCKCTL-60,Sync buck controller,60 V synchronous buck controller,,,60,,,,,,,,,,,,,,36,
+Q1,1,DEMO-NFET-60V-7M,60V N-MOSFET,"N-channel MOSFET 60 V 7 mOhm, PowerPAK 5x6",Q_HS,,60,35,,,,7,18,8,6,45,150,,,,,
+Q2,1,DEMO-NFET-60V-5M,60V N-MOSFET,"N-channel MOSFET 60 V 5 mOhm, PowerPAK 5x6",Q_LS,,60,40,,,,5,28,,,45,150,,,,,
+L1,1,DEMO-IND-6U8-7A,6.8uH,"Shielded power inductor 6.8 uH, Isat 7 A",L_OUT,,,8,7,,,,,,,,,,18,,,
+"C1,C2,C3",3,DEMO-MLCC-10U-100V-1210,10uF,"MLCC 10 uF 100 V X7R 1210",C_IN,X7R,100,,,,,,,,,,,,,3,,
+C4,1,DEMO-ECAP-47U-50V,47uF,"Aluminium electrolytic 47 uF 50 V",C_IN,Electrolytic,50,,,,0.5,,,,,,,,,300,,
+C9,1,DEMO-MLCC-100N-100V-0603,100nF,"MLCC 100 nF 100 V X7R 0603 (input HF decoupling)",,X7R,100,,,,,,,,,,,,,,36,
+"C5,C6",2,DEMO-MLCC-22U-10V-1206,22uF,"MLCC 22 uF 10 V X7R 1206",C_OUT,X7R,10,,,,,,,,,,,,,3,,
+C7,1,DEMO-POLY-100U-6V3,100uF,"Polymer aluminium 100 uF 6.3 V",C_OUT,Polymer,6.3,,,,2.5,,,,,,,,,15,,
+C8,1,DEMO-MLCC-470P-100V-0603,470pF,"MLCC 470 pF 100 V C0G 0603 (snubber)",C_SNUB,C0G,100,,,,,,,,,,,,,,,
+R5,1,DEMO-RES-2R2-2010,2R2,"Thick film 2.2 Ohm 0.75 W 2010 (snubber)",R_SNUB,,,,,0.75,,,,,,,,,,,,
+D1,1,DEMO-DIODE-40V-BOOT,40V Schottky,"Bootstrap Schottky 40 V 1 A (cost-down)",,,40,1,,,,,,,,,,0.45,,,36,
+"R1,R2",2,DEMO-RES-0603,100k,"Thick film 0603 0.1 W (feedback divider)",,,,,,0.1,,,,,,,,,,,,0.0002
