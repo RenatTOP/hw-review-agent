@@ -34,7 +34,8 @@ explains results, it does not invent them.
 
 ## Install
 
-1. Install from the installation link: `INSTALL_LINK_PLACEHOLDER` (Jira, then connect Confluence).
+1. **[Install HW Design Review](https://developer.atlassian.com/console/install/dd31facd-4645-4fce-bfe5-3544bc9f6a98?signature=AYABeLK52QROrf29qZnsj%2FSaeQcAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBYE2KWv9mr7%2F5fzSGpzKNkwAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDJKSw1yvH6mBuYjk8AIBEIA7tY7HTOepOa99L6Jbr3NhgQdHEzkjW%2FypMLbK6bmeS7cNnXII9bQ7OpKjG%2FxJM5DZzXycuGpbWISXApcAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgFbTZAjUS1919VxhB59v1BIAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMDts8jsNF2C059QjxAgEQgDsteiQY7OTHG0vOBt8JbSQ%2BBnOvHmYIB7KGh1NcWWtnDbduOX4ycFEk9%2F77ZcvpJkvlEO%2FbH9Q85CWAUAAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAX4YPS3idLXXpdHUNxI2khIAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzfwiAFatDM8eAznMkCARCAO%2BkZ53nwvBH4mskvV7Scx8P4tJnuQpwxmmJJjs%2FeDXuv3%2Bw0Ns1QDZODs6sx28y%2BhjVoCHaDbsbnyPCRAgAAAAAMAAAQAAAAAAAAAAAAAAAAAIDq%2By8qPMyfA8Gia6WQZ3H%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADKOe4fl16S6HqUjRuGgb6h5Q9qd3VU%2F%2B2u59cVWtw1mEdj47yNX7JNRE2MEb9u4zX947PTFhA5XELVvN2ChXcr7y5A%3D&product=jira&product=confluence)** on your Atlassian Cloud site (Jira, with Confluence
+   connected). You need to be a site admin.
 2. Open any work item → **View app actions** → **HW Review** to add the panel.
 3. Press **Try with a sample design**, then ask the **HW Design Review** agent in Rovo for a full
    design review.
