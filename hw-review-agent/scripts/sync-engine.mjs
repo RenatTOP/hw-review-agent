@@ -1,6 +1,5 @@
-// Copy the tested engine (../engine/src) into the Forge app (src/engine), and bundle the demo
-// data files (../engine/demo) as src/samples/data.js for the "Try with a sample design" feature.
-// The engine folder stays the single source of truth; run `npm run sync-engine` after changing it.
+// Copy ../engine/src (the source of truth) into src/engine and bundle ../engine/demo as
+// src/samples/data.js. Run `npm run sync-engine` after changing the engine.
 import { cpSync, rmSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';

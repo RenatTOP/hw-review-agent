@@ -1,7 +1,4 @@
-// UI pieces shared by the Jira issue panel (index.jsx) and the Confluence macro (macro.jsx),
-// so a verdict or a severity looks the same wherever an engineer meets it.
-//
-// UI Kit only renders components exported by @forge/react (no <div>, <table>, etc.).
+// UI pieces shared by the issue panel and the Confluence macro.
 import React from 'react';
 import { Badge, Inline, Lozenge, Text } from '@forge/react';
 

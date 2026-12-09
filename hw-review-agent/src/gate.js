@@ -1,21 +1,13 @@
-// Design-review quality gate for Jira workflows, and the issue property that makes review
-// results searchable with JQL.
-//
-//   - gateDecision(): the rule behind the "HW design review gate" workflow validator. A
-//     transition (for example to "Ready for layout" or "Done") is blocked while the latest BOM
-//     on the issue has open critical or major findings, unless the team accepted the risk
-//     with the label "hw-review-waived".
-//   - reviewProperty(): the JSON stored in the issue property "hw-review", indexed by the
-//     jira:entityProperty module, so a filter like `hwReviewStatus = FAIL` or
-//     `hwOpenFindings > 0 ORDER BY hwOpenFindings DESC` lists boards that still need work.
-//
-// Pure functions only (no Forge imports), so both are unit-tested directly.
+// Workflow gate and JQL issue property (pure functions, no Forge imports).
+//  - gateDecision: blocks a transition while the latest BOM has open critical/major findings,
+//    unless the issue carries the waiver label.
+//  - reviewProperty: the "hw-review" property indexed for JQL (hwReviewStatus, hwOpenFindings, …).
 import { stressCell, ratingCell } from './engine/index.js';
 
 /** Issue property key (must match propertyKey of the jira:entityProperty module). */
 export const REVIEW_PROPERTY_KEY = 'hw-review';
 
-/** Label that lets a transition through despite open findings (a recorded, visible waiver). */
+/** Label that lets a transition through despite open findings (a visible waiver). */
 export const WAIVER_LABEL = 'hw-review-waived';
 
 /** How many blocking findings the validator names in its error message. */

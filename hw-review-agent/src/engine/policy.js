@@ -1,16 +1,10 @@
-// Company derating policy: the team's own derating limits, kept as a table on a Confluence
-// page, layered over the built-in profiles (commercial / industrial / high-rel).
-//
-// Accepted table shapes (header row first, case and punctuation ignored):
-//   Part type | Check   | Limit                      -> applies to every profile
-//   Part type | Check   | Profile | Limit            -> one row per profile
-//   Part type | Check   | Commercial | Industrial | High-rel   -> one column per profile
-// Examples of rows:
-//   Ceramic capacitor | Voltage | 50 %
-//   Inductor          | Isat    | 70 %
-//   MOSFET            | Tj margin | 30 °C
-// Limits are fractions of the rating ("70 %", "0.7" or "70"), except the MOSFET junction
-// margin, which is in °C below Tj(max).
+// Company derating policy (a Confluence table), layered over the built-in profiles.
+// Table shapes (header first, case and punctuation ignored):
+//   Part type | Check | Limit                              -> every profile
+//   Part type | Check | Profile | Limit                    -> one row per profile
+//   Part type | Check | Commercial | Industrial | High-rel -> one column per profile
+// e.g. "Inductor | Isat | 70 %". Limits are fractions of the rating ("70 %", "0.7", "70"),
+// except the MOSFET Tj margin, in °C below Tj(max).
 import { PROFILES } from './derating.js';
 import { htmlTables } from './spec.js';
 import { parseCsv } from './bom.js';
@@ -118,7 +112,6 @@ export function policyFromRows(rows, source = 'derating policy') {
   return { rules, count: parsed.length, warnings };
 }
 
-/** Policy from CSV text. */
 export const policyFromCsv = (text, source) => policyFromRows(parseCsv(text), source);
 
 /** Policy from a Confluence page body: the first table with part-type and check columns. */

@@ -69,7 +69,7 @@ const NUMERIC_FIELDS = new Set([
 
 const norm = (h) => String(h).toLowerCase().replace(/[\s_\-.()/\[\]]+/g, '');
 
-/** Strip a unit suffix in the header, e.g. "Rds_on (mOhm)" -> scale hint 1e-3. */
+/** Scale implied by a unit in the header, e.g. "Rds_on (mOhm)" -> 1e-3. */
 function headerScale(header) {
   const m = String(header).match(/\(([^)]+)\)|\[([^\]]+)\]/);
   if (!m) return 1;

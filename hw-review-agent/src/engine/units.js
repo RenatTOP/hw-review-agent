@@ -57,7 +57,7 @@ export function parseValue(input) {
   for (const u of UNITS) {
     if (rest.endsWith(u) && rest.length >= u.length) {
       const candidate = rest.slice(0, rest.length - u.length);
-      // Don't strip "m" from "m" alone etc. Only strip if what's left is '' or a single prefix.
+      // Strip only when what is left is empty or a single prefix (so a bare "m" stays milli).
       if (candidate === '' || (candidate.length === 1 && PREFIX[candidate] !== undefined)) {
         rest = candidate;
         break;

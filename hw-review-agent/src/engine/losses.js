@@ -1,11 +1,6 @@
-// Loss breakdown: where the watts go, per part and per mechanism, at both Vin corners and
-// across load. The review only reports the resulting efficiency; this shows which loss to
-// attack first (a slow high-side FET, a lossy snubber, gate drive at light load…).
-//
-// The numbers come from the same loss model as the review (physics.js): MOSFET conduction
-// (with Rds(on) temperature rise), switching, dead-time body-diode conduction, gate drive,
-// rectifier diode conduction, inductor DCR and RC snubber. Core loss, capacitor ESR loss and
-// controller quiescent current are not modelled; the output says so.
+// Loss breakdown per part and mechanism, at both Vin corners and across load, from the same
+// model as the review (physics.js). Not modelled: core loss, capacitor ESR loss, controller
+// quiescent current — the output says so.
 import { runReview } from './review.js';
 import { formatValue } from './units.js';
 

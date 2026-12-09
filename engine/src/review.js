@@ -180,10 +180,9 @@ export function resolveTopology(p, byRole = {}) {
 
 /**
  * Run a review.
- * @param {{ bomCsv: string, params?: object|Array, profile?: string, assumptions?: object,
- *   library?: {parts: object[], source?: string}, components?: object[] }} input
- *   library: approved parts whose ratings replace missing or inferred BOM ratings (by MPN).
- *   components: an already parsed (and possibly edited) BOM; used instead of parsing bomCsv.
+ *   library: approved parts; their ratings replace missing or inferred BOM ratings (by MPN).
+ *   policy: company derating policy, layered over the built-in profile.
+ *   components / parsedParams: already parsed BOM / parameters (used by sweeps and replacements).
  */
 export function runReview({ bomCsv, params = {}, parsedParams, profile, assumptions = {}, library, policy, components }) {
   let bom;
@@ -197,10 +196,8 @@ export function runReview({ bomCsv, params = {}, parsedParams, profile, assumpti
       bom.inferredCount = bom.components.filter((c) => c.inferred && Object.keys(c.inferred).length).length;
     }
   }
-  // parsedParams: an already normalised parameter object (e.g. a sweep point); skips parsing.
   const { params: p, unknown } = parsedParams ? { params: { ...parsedParams }, unknown: [] } : parseParams(params);
   const profileName = (profile || p.profile || 'industrial').toLowerCase().replace(/\s+/g, '-');
-  // The company derating policy (if any) is layered over the built-in profile.
   const { rules: prof, changes: policyChanges } = applyPolicy(PROFILES[profileName] ? profileName : 'industrial', policy);
   const warnings = [...bom.warnings];
   if (unknown.length) warnings.push(`Ignored unknown design parameters: ${unknown.join(', ')}`);

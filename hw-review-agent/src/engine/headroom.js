@@ -1,11 +1,6 @@
-// Design headroom: how far each operating condition can move before the first part reaches
-// its derating limit. The review answers "does it pass at the spec?"; this answers "how much
-// margin is there, and which part runs out first?".
-//
-// For each swept variable (output current, input voltage max / min, ambient temperature) the
-// full review is re-run at ~30 points with only that variable changed. Every derating check is
-// turned into a load factor = utilisation / derating limit (100 % = exactly at the limit), so
-// a capacitor voltage, an inductor Isat and a MOSFET Tj can be compared on one axis.
+// Design headroom: how far Iout, Vin max/min and ambient can move before the first part hits
+// its derating limit. Each variable is swept on its own (~30 full reviews); every check becomes
+// a load factor = utilisation / derating limit, so different checks share one axis (1 = limit).
 import { runReview } from './review.js';
 import { DEFAULT_ASSUMPTIONS } from './physics.js';
 import { formatValue } from './units.js';
@@ -107,10 +102,7 @@ const splitKey = (key) => {
   return { ref: key.slice(0, i), check: key.slice(i + 1) };
 };
 
-/**
- * Sweep one variable.
- * @returns {object} see analyzeHeadroom
- */
+/** Sweep one variable (entry of analyzeHeadroom().variables). */
 function sweep(v, base, common) {
   const xs = grid(v);
   const rows = xs.map((x) => {
@@ -126,8 +118,7 @@ function sweep(v, base, common) {
     const last = valid[valid.length - 1] ?? 0;
     const max = Math.max(...valid, 0);
     const min = Math.min(...valid, Infinity);
-    // A check depends on the variable when its load factor rises noticeably (> 5 points of
-    // the limit) toward the stressed end; small drifts (e.g. Isat vs Vin in a buck) do not count.
+    // Dependent = load factor rises > 5 points toward the stressed end; small drifts do not count.
     const dependent = last - first > 0.05;
     return { key: k, ...splitKey(k), ys, max, min, dependent, cross: dependent ? crossing(xs, ys) : null };
   });
@@ -136,9 +127,8 @@ function sweep(v, base, common) {
   const order = (x) => (v.to > v.from ? x : -x);
   const crossers = parts.filter((p) => p.cross && !p.cross.atStart).sort((a, b) => order(a.cross.x) - order(b.cross.x));
   const first = crossers[0] ?? null;
-  // Checks already over their limit at the benign end of the range (e.g. a fixed operating
-  // voltage from the BOM, or an undersized part): they need fixing, but they do not tell how
-  // much this variable can move, so they are listed apart instead of setting the headroom.
+  // Checks over the limit across the whole range say nothing about this variable's headroom:
+  // list them apart.
   const alwaysOver = parts.filter((p) => (p.dependent ? p.cross?.atStart : p.min > 1)).map((p) => p.key);
 
   let limit = null;

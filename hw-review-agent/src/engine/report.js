@@ -115,10 +115,10 @@ export function testToConfluenceStorage(result, { issueKey, source, spec } = {})
   return h.join('\n');
 }
 
-/** Short Markdown summary for Rovo / Jira comments. */
 /** "Buck" / "Boost" for report headlines. */
 const topologyName = (a) => (a?.topology === 'boost' ? 'Boost' : 'Buck');
 
+/** Short Markdown summary for Rovo and Jira comments. */
 export function toMarkdown(result, { maxFindings = 15, includePass = false } = {}) {
   const r = result;
   const lines = [];
@@ -151,11 +151,11 @@ export function toMarkdown(result, { maxFindings = 15, includePass = false } = {
   return lines.join('\n');
 }
 
-/** Confluence storage-format (XHTML) page body. */
 /** "Requirements from: <spec page link>" line, when a Confluence spec page was used. */
 const specLine = (spec) =>
   spec ? `<p>Requirements from: ${spec.url ? `<a href="${esc(spec.url)}">${esc(spec.title)}</a>` : `<strong>${esc(spec.title)}</strong>`}</p>` : '';
 
+/** Confluence storage-format (XHTML) page body. */
 export function toConfluenceStorage(result, { issueKey, title, spec } = {}) {
   const r = result;
   const statusColour = r.status === 'FAIL' ? 'Red' : r.status === 'PASS' ? 'Green' : 'Yellow';

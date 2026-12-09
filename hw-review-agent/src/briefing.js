@@ -1,11 +1,6 @@
-// "Full design review": one briefing that answers the question a hardware lead actually asks —
-// is this board ready for layout, and if not, what exactly do we change first?
-//
-// It combines what the separate actions compute (review, library replacements, headroom, loss
-// breakdown, BOM revision comparison, bench check) into a prioritised action list, so the agent
-// can answer in one step instead of chaining five tool calls.
-//
-// Pure functions only (no Forge imports), so this module is unit-tested directly.
+// "Full design review" briefing: is the board ready for layout, and what to change first.
+// Combines review, replacements, headroom, losses, revision diff and bench check into one
+// prioritised answer, so the agent needs one tool call. Pure functions, no Forge imports.
 import { findingKey, headroomSentence, lossHeadline, closesSubtask, stressCell, ratingCell } from './engine/index.js';
 import { groupTestFindings } from './panel.js';
 import { gateDecision, blockingFindings } from './gate.js';
@@ -24,17 +19,10 @@ const values = (f) => (f.stress == null && f.rating == null ? '' : `${stressCell
 const pctOfLimit = (f) => (f.utilization != null && f.limit ? Math.round((f.utilization / f.limit) * 100) : null);
 
 /**
- * Build the briefing.
- * @param {object} p
- * @param {object} p.result           runReview result for the BOM under review
- * @param {string} p.bomSource        e.g. "attachment power-board-revB-bom.csv"
- * @param {object[]} [p.suggestions]  suggestReplacements(...).suggestions (library present)
- * @param {object|null} [p.headroom]  analyzeHeadroom result
- * @param {object|null} [p.losses]    lossBreakdown result
- * @param {object|null} [p.revision]  { cmp, oldLabel, newLabel } from compareRevisions
- * @param {object|null} [p.tests]     { result, source } from runTestCheck
- * @param {Record<string,{key:string,status:string}>} [p.subtasks] existing sub-tasks by finding key
- * @param {string[]} [p.labels]       issue labels (for the workflow gate waiver)
+ * Build the briefing. Optional inputs are the results of the other analyses:
+ * suggestions (suggestReplacements), headroom (analyzeHeadroom), losses (lossBreakdown),
+ * revision ({ cmp, oldLabel, newLabel }), tests ({ result, source }), subtasks (existing
+ * sub-tasks by finding key) and labels (for the gate waiver).
  */
 export function designBriefing({ result, bomSource, suggestions = [], headroom = null, losses = null, revision = null, tests = null, subtasks = {}, labels = [] }) {
   const best = new Map(suggestions.filter((s) => s.candidates.length).map((s) => [s.ref, s.candidates[0]]));
@@ -68,7 +56,7 @@ export function designBriefing({ result, bomSource, suggestions = [], headroom =
   // 3. Workflow gate: what the "HW design review gate" validator would say right now.
   const gate = gateDecision({ result, bomSource, labels });
 
-  // 4. Headroom, efficiency, revision and bench, one line (or a few facts) each.
+  // 4. Headroom, efficiency, revision and bench: one line or a few facts each.
   const headroomInfo = headroom?.variables?.length
     ? {
         tightest: headroom.mostSensitive ? headroomSentence(headroom.mostSensitive) : null,
@@ -96,8 +84,7 @@ export function designBriefing({ result, bomSource, suggestions = [], headroom =
           .map((f) => ({ key: subtasks[f.key].key, status: subtasks[f.key].status, finding: `${f.ref} ${f.check}` })),
       }
     : null;
-  // Bench data measured on another board revision than the BOM under review is still useful
-  // (thermal and efficiency trends), but the reader must know it is not this revision.
+  // Bench data from another board revision is still useful, but must be labelled as such.
   const benchRev = tests ? revisionLabel(tests.source) : null;
   const bomRev = revisionLabel(bomSource);
   const benchInfo = tests

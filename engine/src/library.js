@@ -1,10 +1,6 @@
-// Approved-parts library: the team's list of qualified parts with their ratings, kept as a
-// table on a Confluence page (or a CSV). Two uses:
-//  1. Ratings lookup: a BOM part whose MPN is in the library takes its ratings from there
-//     instead of guessing them from the description (library data beats inference).
-//  2. Replacement suggestions: for every part with a critical or major finding, try each
-//     library part of the same kind in its place, re-run the whole review, and keep the ones
-//     that fix the part without making anything else worse.
+// Approved-parts library (a Confluence table or CSV of qualified parts):
+//  1. ratings lookup by MPN — library data overrides ratings inferred from descriptions;
+//  2. replacement suggestions, each verified by re-running the full review.
 import { parseBom, parseCsv } from './bom.js';
 import { htmlTables } from './spec.js';
 import { runReview } from './review.js';
@@ -66,7 +62,6 @@ export function libraryFromRows(rows, source = 'parts library') {
   return { parts, warnings: [...warnings, ...parsed.warnings.map((w) => `${source}: ${w}`)] };
 }
 
-/** Library from CSV text. */
 export function libraryFromCsv(text, source) {
   return libraryFromRows(parseCsv(text), source);
 }
@@ -265,9 +260,8 @@ export function suggestReplacements({ bomCsv, params, profile, library, policy, 
         counts: r.counts,
       });
     }
-    // Clean passes first, then minor; within a tier, the closest drop-in (same purpose, package,
-    // current class), then the least over-designed part (cost proxy). Remaining ties (two 60 V
-    // FETs at the same Vds ratio): the cooler junction wins.
+    // Order: clean pass before minor, then best fitScore, then least over-designed (cost proxy),
+    // then the cooler junction.
     candidates.sort(
       (a, b) =>
         rank(b.worst) - rank(a.worst) ||

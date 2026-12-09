@@ -1,9 +1,5 @@
-// View model for the "HW Review" Jira issue panel.
-//
-// The resolver runs the same deterministic engine as the Rovo actions, then this module
-// turns the (large) engine results into a small, plain JSON object that the UI Kit
-// frontend can render directly. Keeping this a pure function (no Forge imports) means it
-// can be unit-tested without mocking anything.
+// View model for the "HW Review" issue panel and the Confluence macro: engine results ->
+// small plain JSON the UI Kit frontend renders directly. Pure functions, no Forge imports.
 import { formatValue, stressCell, ratingCell, changeText, beyondRangeCells, closesSubtask } from './engine/index.js';
 
 /** How many findings the panel lists per tab (the full list lives in the Confluence report). */
@@ -26,7 +22,6 @@ function panelFindings(findings, refOf) {
       severity: f.severity,
       ref: refOf(f),
       check: f.check,
-      // Same "stress → rating" formatting as the Confluence report, e.g. "41.4 V → 40 V".
       values: f.stress == null && f.rating == null ? '' : `${stressCell(f)} → ${ratingCell(f)}`,
       verdict: f.verdict ?? '',
       fix: f.fix ?? '',
@@ -58,7 +53,6 @@ export function reviewSection({ result, bomSource, replacements = [], library = 
     findings: rows,
     omitted,
     library,
-    // Company derating policy page and the limits it changed against the built-in profile.
     policy: policy ? { ...policy, changes: (result.profile.policyChanges ?? []).map(changeText) } : null,
     replacementCount: best.size,
     warnings: result.warnings.slice(0, 5),
@@ -66,9 +60,8 @@ export function reviewSection({ result, bomSource, replacements = [], library = 
 }
 
 /**
- * Efficiency-vs-load chart rows: [load label, efficiency %, series].
- * One "Measured <Vin>" series per input voltage, plus "Model <Vin>" where the loss model
- * was compared. Rows are sorted by load so the lines are drawn left to right.
+ * Efficiency-vs-load chart rows [load label, efficiency %, series], sorted by load: a
+ * "Measured <Vin>" series per input voltage, plus "Model <Vin>" where the model was compared.
  */
 export function efficiencyChart(result) {
   const rows = [];
@@ -81,10 +74,7 @@ export function efficiencyChart(result) {
   return rows.map((r) => r.row);
 }
 
-/**
- * Hue pairs per input voltage: [measured (saturated), model (light)], so each measured
- * curve and its model share one colour family. Values are Atlassian Design System hexes.
- */
+/** [measured, model] colour pairs per input voltage (Atlassian Design System hexes). */
 const HUES = [
   ['#0C66E4', '#85B8FF'], // blue
   ['#22A06B', '#7EE2B8'], // green
@@ -113,9 +103,8 @@ const SEVERITY_RANK = { critical: 0, major: 1, minor: 2, info: 3, pass: 4 };
 const groupKey = (f) => (f.check === 'temperature' ? `temperature:${f.component}` : f.check);
 
 /**
- * Collapse per-operating-point bench findings into one finding per group, so the panel
- * says "R5 — 4 of 12 points" once instead of listing R5 four times. The worst point
- * (highest severity, then furthest past the limit) represents the group.
+ * One finding per group instead of one per operating point ("R5 — 4 of 12 points"),
+ * represented by its worst point.
  */
 export function groupTestFindings(findings) {
   const totals = new Map();
@@ -137,8 +126,7 @@ export function groupTestFindings(findings) {
     });
     const at = String(worst.ref ?? '').replace(/^.*?@\s*/, '');
     const who = worst.check === 'temperature' ? `${worst.component} · ` : '';
-    // Count points that actually fail (critical/major), matching the filed bug summaries;
-    // a group with only close-to-limit (minor) points counts those instead.
+    // Count failing (critical/major) points like the filed bugs; else the minor ones.
     const failing = list.filter((f) => f.severity === 'critical' || f.severity === 'major').length;
     out.push({
       ...worst,
@@ -195,14 +183,11 @@ function marginText(v) {
 /** Colour of the dashed "100 % = derating limit" reference line. */
 const LIMIT_COLOUR = '#8590A2';
 
-/**
- * One chart per swept variable: rows [x label, % of derating limit, series], x ascending.
- * Every other sweep point is enough for the panel; the limit line is drawn as its own series.
- */
+/** Chart rows [x label, % of derating limit, series] for one swept variable, x ascending. */
 function headroomChart(v) {
   const isSpec = (x) => Math.abs(x - v.spec) < 1e-9 * Math.max(1, Math.abs(v.spec));
   const idx = v.points.map((x, i) => ({ x, i })).sort((a, b) => a.x - b.x);
-  // Every other grid point, the last one, and always the spec point (engineers look for it).
+  // Every other grid point, the last one, and always the spec point.
   const grid = idx.filter((p) => !isSpec(p.x));
   const keep = idx.filter((p) => isSpec(p.x) || grid.indexOf(p) % 2 === 0 || p === grid[grid.length - 1]);
   const rows = [];
@@ -241,11 +226,8 @@ export function headroomSection(h) {
 const watts = (x) => Number(x.toPrecision(3));
 
 /**
- * Loss breakdown -> panel section.
- *  - table: every loss item at both Vin corners, sorted by the worst corner
- *  - cornerChart: one stacked bar per Vin corner (where the watts go)
- *  - loadChart: one stacked bar per load step at the worst corner (how they scale with load)
- * Chart rows are long-form objects { x, loss, w }, as the UI Kit bar charts expect.
+ * Loss breakdown -> panel section: a table of items at both corners (sorted by the worst),
+ * a stacked bar per corner and per load step. Chart rows are { x, loss, w } for UI Kit charts.
  */
 export function lossSection(lb) {
   if (!lb.ok) return { empty: lb.notes[0] ?? 'No loss data.' };
@@ -278,21 +260,15 @@ export function lossSection(lb) {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Confluence macro "HW review status": a compact, live summary of the issue panel
-// ---------------------------------------------------------------------------
+// --- Confluence macro "HW review status": a compact live summary of the panel ---
 
-/** How many critical/major findings the macro lists (a page is not the place for the full table). */
+/** How many critical/major findings the macro lists. */
 export const MACRO_MAX_FINDINGS = 8;
 
 /** Sections the macro can show under the verdict, in display order (keys of the macro config). */
 export const MACRO_SECTIONS = ['findings', 'headroom', 'losses', 'revision', 'tests'];
 
-/**
- * Issue panel data (see loadPanelData) -> the smaller object the Confluence macro renders.
- * Only the sections listed in `sections` are kept, so the macro sends just what it shows.
- * A section that failed keeps its { error } so the macro can say what went wrong.
- */
+/** Panel data -> the macro's smaller object, with only the requested sections (errors kept). */
 export function macroSummary(d, sections = MACRO_SECTIONS) {
   const want = new Set(sections);
   const r = d.review;
@@ -309,7 +285,6 @@ export function macroSummary(d, sections = MACRO_SECTIONS) {
           library: r.library ? { title: r.library.title, url: r.library.url } : null,
         }
       : r;
-  // The findings a reader of the page must act on: critical and major only, worst first.
   let findings = null;
   if (want.has('findings') && r && !r.error) {
     const open = r.findings.filter((f) => f.severity === 'critical' || f.severity === 'major');

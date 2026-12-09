@@ -1,10 +1,5 @@
-// BOM revision comparison (rev A -> rev B).
-//
-// Two views of the same change:
-//  1. What changed in the BOM: parts added, removed or replaced (MPN, value, ratings).
-//  2. What that did to the design review: findings resolved, new, improved, regressed or
-//     still open. This answers "did rev B fix what the review flagged, and did it break
-//     anything else?" without anyone diffing spreadsheets by hand.
+// BOM revision comparison (rev A -> rev B): part-level BOM diff plus finding-level review diff
+// (resolved / new / improved / regressed / still open).
 import { parseBom, expandDesignators } from './bom.js';
 import { runReview } from './review.js';
 import { formatValue, pct } from './units.js';
@@ -207,9 +202,8 @@ const CHANGE_COLOUR = { resolved: 'Green', new: 'Red', regressed: 'Red', improve
 const SEV_COLOUR = { critical: 'Red', major: 'Red', minor: 'Yellow', info: 'Blue', pass: 'Green' };
 
 /**
- * True when the sub-task filed for this finding can be closed. Sub-tasks are only filed for
- * critical and major findings, so the issue they track is fixed once the finding passes, the
- * part is gone, or it improved to minor / info (still worth a look, but no longer a failure).
+ * True when the sub-task filed for this finding can be closed: sub-tasks track critical/major
+ * findings, so resolved or improved-to-minor/info is enough.
  */
 export function closesSubtask(f) {
   return f.change === 'resolved' || (f.change === 'improved' && !['critical', 'major'].includes(f.to?.severity));

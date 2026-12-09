@@ -1,9 +1,6 @@
-// Rovo action handlers for the HW Design Review agent.
-//
-// Every action receives one `payload` object: the action inputs are top-level keys,
-// and `payload.context` describes where the user is (e.g. context.jira.issueKey when
-// Rovo chat is opened on a Jira issue). Handlers return plain objects that the agent
-// reads and summarises for the user; they never throw, so the agent can explain errors.
+// Rovo action / MCP handlers, Jira trigger, workflow validator and UI resolvers.
+// Actions get one payload (inputs as keys, payload.context = where the user is) and return
+// plain objects; they never throw, so the agent can explain errors.
 import {
   runReview,
   parseParams,
@@ -103,7 +100,7 @@ function paramsFromInput(raw) {
  */
 async function loadContext(payload) {
   const issueKey = resolveIssueKey(payload);
-  // 'user' for actions, the panel and MCP; 'app' only for the attachment trigger.
+  // 'app' only where there is no user (attachment trigger, workflow validator).
   const as = payload.as === 'app' ? 'app' : 'user';
   const issue = issueKey ? await getIssue(issueKey, as) : null;
   // Only download attachments when the user did not paste the data we need.
@@ -138,9 +135,7 @@ async function loadContext(payload) {
     spec: spec ? { id: spec.id, title: spec.title, url: spec.url } : null,
     library,
     policy,
-    // Spaces of the Confluence pages this review read, most specific first. Report pages are
-    // published into the first of these the user can see (see resolveSpace), so they land
-    // next to the team's engineering docs. Internal only: never returned to the agent.
+    // Preferred spaces for report pages (see resolveSpace); internal, not returned to the agent.
     docSpaceIds: [spec?.spaceId, policy?.spaceId, library?.spaceId],
     warnings,
   };
@@ -150,10 +145,8 @@ async function loadContext(payload) {
 export const LIBRARY_PAGE_TITLE = 'Approved parts library';
 
 /**
- * Load the approved-parts library: the libraryPage input (URL or id) if given, otherwise the
- * Confluence page titled "Approved parts library". A missing library is normal (null, no
- * warning); an unreadable one is a warning, never an error.
- * @returns {Promise<{parts:object[], source:string, page:{id:string,title:string,url:string}}|null>}
+ * The approved-parts library from the libraryPage input or the page titled LIBRARY_PAGE_TITLE.
+ * Missing -> null; unreadable -> null plus a warning.
  */
 async function findLibrary(payload, warnings) {
   const as = payload.as === 'app' ? 'app' : 'user';
@@ -185,10 +178,8 @@ async function findLibrary(payload, warnings) {
 export const POLICY_PAGE_TITLE = 'Derating policy';
 
 /**
- * Load the company derating policy: the policyPage input (URL or id) if given, otherwise the
- * Confluence page titled "Derating policy". Its limits are layered over the built-in profile
- * in every review. A missing policy is normal (null); an unreadable one is a warning.
- * @returns {Promise<{rules:object, count:number, source:string, page:{id:string,title:string,url:string}}|null>}
+ * The company derating policy from the policyPage input or the page titled POLICY_PAGE_TITLE.
+ * Missing -> null; unreadable -> null plus a warning.
  */
 async function findPolicy(payload, warnings) {
   const as = payload.as === 'app' ? 'app' : 'user';
@@ -216,9 +207,8 @@ async function findPolicy(payload, warnings) {
 }
 
 /**
- * Find the Confluence specification for this request: explicit input, then a page link in
- * the issue description, then Confluence pages linked to the issue (preferring "spec" titles).
- * Failures are reported as warnings: a missing spec must never block a review.
+ * The Confluence spec page: specPage input, else a page link in the description, else a linked
+ * Confluence page (preferring "spec" titles). Failures become warnings, never errors.
  */
 async function findSpecPage(payload, issue, warnings) {
   let id = payload.specPage ? pageIdFrom(payload.specPage) : null;
@@ -278,10 +268,7 @@ const policyInfo = (policy, result) =>
 const libraryInfo = (library) =>
   library ? { page: library.page, parts: library.parts.length } : { page: null, hint: `No "${LIBRARY_PAGE_TITLE}" page found; ratings come from the BOM or are inferred.` };
 
-/**
- * Space for a new report page: the spaceKey the user named, else the space of the spec /
- * policy / library page the review read, else the first global space (see resolveSpace).
- */
+/** Space for a new report page (see resolveSpace). */
 const reportSpace = (payload, docSpaceIds = []) => resolveSpace(payload.spaceKey ? String(payload.spaceKey).trim() : null, docSpaceIds);
 
 /** Shared loader for the bench-test actions. The BOM, when present, enables the loss-model comparison. */
@@ -328,10 +315,7 @@ function summarise(result, extra = {}) {
 
 const errorResult = (error) => ({ error: error instanceof Error ? error.message : String(error) });
 
-// ---------------------------------------------------------------------------
-// Jira comment bodies (ADF), shared by the publish actions and the attachment trigger.
-// `link` is the Confluence report URL when one was published; `footer` is an extra line.
-// ---------------------------------------------------------------------------
+// --- Jira comment bodies (ADF) for publish actions and the trigger; link = report URL ---
 const statusColour = (s) => (s === 'FAIL' ? 'red' : s === 'PASS' ? 'green' : 'yellow');
 const countsText = (c) => `${c.critical} critical · ${c.major} major · ${c.minor} minor · ${c.pass} passed. `;
 const linkOrNull = (link) => (link ? text('Full report', { href: link }) : null);
@@ -380,9 +364,7 @@ export function revisionCommentAdf(cmp, { oldLabel, newLabel, subtasks = {}, lin
   );
 }
 
-// ---------------------------------------------------------------------------
-// Action: run-design-review (read-only)
-// ---------------------------------------------------------------------------
+// --- Action: run-design-review (read-only) ---
 export async function runDesignReview(payload) {
   try {
     const { issue, issueKey, bomSource, result, spec, requirementSources, library, policy } = await loadAndReview(payload);
@@ -397,16 +379,9 @@ export async function runDesignReview(payload) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Action: full-design-review (read-only) — "is this board ready for layout?"
-// ---------------------------------------------------------------------------
+// --- Action: full-design-review (read-only) — "is this board ready for layout?" ---
 
-/**
- * Everything the separate actions compute, from one load of the issue: the review, library
- * replacements, headroom, loss breakdown, BOM revision comparison and bench check, folded into
- * a prioritised briefing (see briefing.js). The agent answers "do a full design review" with
- * one call and then offers publish-full-review for the report and sub-tasks.
- */
+/** All analyses from one load of the issue, folded into a prioritised briefing (briefing.js). */
 export async function fullDesignReview(payload) {
   try {
     const ctx = await loadContext({ ...payload, wantsMeasurements: true });
@@ -470,15 +445,11 @@ export async function fullDesignReview(payload) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Action: publish-full-review (writes) — report page + comment + sub-tasks, one confirmation
-// ---------------------------------------------------------------------------
+// --- Action: publish-full-review (writes) — report page + comment + sub-tasks, one confirmation ---
 
 /**
- * The write half of the full review: publishes the Confluence report (with replacements, losses,
- * headroom and the live status macro), comments on the issue, and, unless createSubtasks is
- * false, creates one sub-task per open critical/major finding (existing ones are skipped).
- * Each part reports its own error, so a sub-task problem never hides a published report.
+ * Report page + comment, then (unless createSubtasks is false) one sub-task per open
+ * critical/major finding. Each part reports its own error.
  */
 export async function publishFullReview(payload) {
   try {
@@ -500,9 +471,7 @@ export async function publishFullReview(payload) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Action: suggest-replacements (read-only)
-// ---------------------------------------------------------------------------
+// --- Action: suggest-replacements (read-only) ---
 export async function suggestReplacementParts(payload) {
   try {
     const { issueKey, bomSource, bomText, params, library, policy } = await loadAndReview(payload);
@@ -542,12 +511,7 @@ export async function suggestReplacementParts(payload) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Action: analyze-headroom (read-only)
-// Sweeps output current, input voltage (max and min) and ambient temperature one at a time,
-// re-running the full review at each point, and reports where the first part reaches its
-// derating limit and how far that is from the spec.
-// ---------------------------------------------------------------------------
+// --- Action: analyze-headroom (read-only) ---
 export async function analyzeDesignHeadroom(payload) {
   try {
     const { issueKey, bomSource, bomText, params, library, policy } = await loadAndReview(payload);
@@ -583,10 +547,7 @@ export async function analyzeDesignHeadroom(payload) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Action: loss-breakdown (read-only)
-// Where the power-stage losses go, per part and mechanism, at both Vin corners and vs load.
-// ---------------------------------------------------------------------------
+// --- Action: loss-breakdown (read-only) ---
 export async function analyzeLosses(payload) {
   try {
     const { issueKey, bomSource, bomText, params, library, policy } = await loadAndReview(payload);
@@ -615,9 +576,7 @@ export async function analyzeLosses(payload) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Action: publish-review-report (writes a Confluence page + a Jira comment)
-// ---------------------------------------------------------------------------
+// --- Action: publish-review-report (writes a Confluence page + a Jira comment) ---
 export async function publishReviewReport(payload) {
   try {
     const { issue, issueKey, bomSource, bomText, params, result, spec, requirementSources, library, policy, docSpaceIds } = await loadAndReview(payload);
@@ -628,7 +587,6 @@ export async function publishReviewReport(payload) {
           libraryUrl: library.page.url,
         })
       : '';
-    // Headroom (how far Iout / Vin / Ta can move before a part hits its limit) for buck and boost designs.
     const headroomHtml = result.analysis?.ok ? headroomToConfluenceStorage(analyzeHeadroom({ bomCsv: bomText, params, profile: payload.profile || undefined, library, policy })) : '';
     const lossesHtml = result.analysis?.ok ? lossesToConfluenceStorage(lossBreakdown({ bomCsv: bomText, params, profile: payload.profile || undefined, library, policy })) : '';
     const siteUrl = siteUrlFrom(payload);
@@ -655,9 +613,7 @@ export async function publishReviewReport(payload) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Action: create-finding-subtasks (writes Jira sub-tasks, skips duplicates)
-// ---------------------------------------------------------------------------
+// --- Action: create-finding-subtasks (writes Jira sub-tasks, skips duplicates) ---
 export async function createFindingSubtasks(payload) {
   try {
     const { issue, result } = await loadAndReview(payload);
@@ -722,9 +678,7 @@ function summariseTests(result, extra = {}) {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Action: check-test-results (read-only)
-// ---------------------------------------------------------------------------
+// --- Action: check-test-results (read-only) ---
 export async function checkTestResults(payload) {
   try {
     const { issueKey, source, bomSource, result, spec, requirementSources } = await loadAndCheckTests(payload);
@@ -735,9 +689,7 @@ export async function checkTestResults(payload) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Action: publish-test-report (writes a Confluence page + a Jira comment)
-// ---------------------------------------------------------------------------
+// --- Action: publish-test-report (writes a Confluence page + a Jira comment) ---
 export async function publishTestReport(payload) {
   try {
     const { issueKey, source, bomSource, result, spec, requirementSources, docSpaceIds } = await loadAndCheckTests(payload);
@@ -761,9 +713,7 @@ export async function publishTestReport(payload) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Action: file-test-failure-bugs (writes Bugs linked to the issue, skips duplicates)
-// ---------------------------------------------------------------------------
+// --- Action: file-test-failure-bugs (writes Bugs linked to the issue, skips duplicates) ---
 export async function fileTestFailureBugs(payload) {
   try {
     const { issue, result } = await loadAndCheckTests(payload);
@@ -808,9 +758,7 @@ export async function fileTestFailureBugs(payload) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// BOM revision comparison (rev A -> rev B)
-// ---------------------------------------------------------------------------
+// --- BOM revision comparison (rev A -> rev B) ---
 
 /** Revision label from a file name: "power-bom-revB.csv" -> "B", "bom_rev_3.csv" -> "3". */
 function revisionOf(filename) {
@@ -913,9 +861,7 @@ function summariseRevision({ issueKey, cmp, oldLabel, newLabel, subtasks, spec, 
   };
 }
 
-// ---------------------------------------------------------------------------
-// Action: compare-bom-revisions (read-only)
-// ---------------------------------------------------------------------------
+// --- Action: compare-bom-revisions (read-only) ---
 export async function compareBomRevisions(payload) {
   try {
     return summariseRevision(await loadAndCompare(payload));
@@ -925,9 +871,7 @@ export async function compareBomRevisions(payload) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Action: publish-revision-comparison (writes a Confluence page + a Jira comment)
-// ---------------------------------------------------------------------------
+// --- Action: publish-revision-comparison (writes a Confluence page + a Jira comment) ---
 export async function publishRevisionComparison(payload) {
   try {
     const data = await loadAndCompare(payload);
@@ -952,23 +896,12 @@ export async function publishRevisionComparison(payload) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Trigger: avi:jira:created:attachment — automatic check when a CSV is attached
-// ---------------------------------------------------------------------------
+// --- Trigger: avi:jira:created:attachment — automatic check when a CSV is attached ---
 
 /**
- * Runs when any attachment is added to any issue. Only CSVs that the engine recognises as
- * a BOM or as bench data are processed; everything else is ignored silently. The result is
- * one short comment on that issue, posted as the app (there is no interactive user in a
- * product event). No Confluence page is created: full reports stay an explicit, confirmed
- * action of the Rovo agent.
- *
- *   new BOM, earlier BOM revision present -> revision comparison comment
- *   first BOM                             -> design review comment
- *   bench measurements                    -> bench test check comment
- *
- * Event fields used (Forge Jira events reference): event.attachment.{id, issueId, fileName,
- * size}, event.selfGenerated. Never throws: errors are logged and returned for the logs.
+ * On a new CSV attachment that is a BOM or bench data, posts one comment as the app (no user in
+ * product events): revision comparison if an earlier BOM exists, else a design review, or a
+ * bench check. No Confluence page — reports stay an explicit agent action. Never throws.
  */
 export async function onAttachmentCreated(event) {
   const att = event?.attachment;
@@ -1019,18 +952,12 @@ export async function onAttachmentCreated(event) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Action / panel button: create-sample-design (writes: description, attachments, pages)
-// ---------------------------------------------------------------------------
+// --- Action / panel button: create-sample-design (writes: description, attachments, pages) ---
 
 /**
- * Turn an empty issue into a complete demo in one step, so a first-time user sees every
- * feature without preparing data: appends the design parameters to the description (only if
- * it has none), attaches BOM rev A, bench data and BOM rev B, and, unless createPages is
- * false, creates the "Derating policy" and "Approved parts library" pages when they do not
- * exist yet. Safe to repeat: files and pages that are already there are skipped.
- * Refuses an issue that already carries the user's own BOM, so real data is never mixed with
- * the sample.
+ * Turn an empty issue into a complete demo: design parameters (if none), sample files, and
+ * (unless createPages is false) the policy and library pages if missing. Idempotent; refuses
+ * an issue that already has the user's own BOM.
  */
 export async function createSampleDesign(payload) {
   try {
@@ -1102,21 +1029,17 @@ export async function createSampleDesign(payload) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// JQL-searchable review status ("hw-review" issue property) and the workflow gate
-// ---------------------------------------------------------------------------
+// --- JQL-searchable review status ("hw-review" issue property) and the workflow gate ---
 
 /**
- * Store the "hw-review" issue property, but only when something other than the check time
- * changed: the panel calls this on every load, and needless writes would only add noise.
- * Never throws — a user who may view but not edit the issue still gets the panel.
+ * Write the "hw-review" property only when more than the check time changed. Never throws:
+ * a viewer without edit rights still gets the panel.
  */
 async function saveReviewProperty(issueKey, value, as = 'user', { keepOther = false } = {}) {
   if (!issueKey || !value) return false;
   try {
     const before = await getIssueProperty(issueKey, REVIEW_PROPERTY_KEY, as);
-    // Callers that only ran the design review (agent action, workflow gate) keep the bench and
-    // revision verdicts the panel or trigger stored, instead of erasing them.
+    // Review-only callers (agent action, gate) keep the stored bench and revision verdicts.
     if (keepOther && before) {
       for (const k of ['benchStatus', 'revisionVerdict']) if (value[k] == null && before[k] != null) value[k] = before[k];
     }
@@ -1144,11 +1067,10 @@ function propertyFromContext(ctx) {
 }
 
 /**
- * Workflow validator "HW design review gate". Jira calls it on every transition it was added
- * to, with { issue: { key }, modifiedFields, ... } and no user session, so it reads as the app.
- * It re-runs the review on the issue's latest BOM and blocks the transition while critical or
- * major findings are open, unless the issue carries the waiver label (also when that label is
- * added on the transition screen). If the check itself fails it blocks, naming the waiver.
+ * Workflow validator "HW design review gate": blocks while the latest BOM has open
+ * critical/major findings. Called with { issue: { key }, modifiedFields } and no user session,
+ * so it reads as the app. The waiver label counts from the issue or the transition screen.
+ * Fails closed, naming the waiver.
  * @returns {{result: boolean, errorMessage?: string}}
  */
 export async function validateDesignGate(args) {
@@ -1168,16 +1090,9 @@ export async function validateDesignGate(args) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Jira issue panel ("HW Review"): resolver for the UI Kit frontend
-// ---------------------------------------------------------------------------
+// --- Jira issue panel ("HW Review"): resolver for the UI Kit frontend ---
 
-/**
- * Everything the issue panel shows, computed in one pass: the issue context (attachments,
- * spec page, parameters) is loaded once, then the design review and the bench-test check
- * run on whatever CSVs the issue has. Each section fails independently, so a missing
- * measurement file never hides the design review (and vice versa).
- */
+/** Issue panel data from one context load; each section fails independently. */
 export async function loadPanelData(issueKey) {
   const ctx = await loadContext({ issueKey, wantsMeasurements: true });
   const bom = pickCsv({ csvFiles: ctx.csvFiles, kind: 'bom' });
@@ -1192,7 +1107,6 @@ export async function loadPanelData(issueKey) {
       const result = runReview({ bomCsv: bom.text, params: ctx.params, library: ctx.library, policy: ctx.policy });
       reviewResult = result;
       result.warnings.unshift(...ctx.warnings);
-      // With a parts library, the panel names a concrete replacement for each failing part.
       const replacements = ctx.library ? suggestReplacements({ bomCsv: bom.text, params: ctx.params, library: ctx.library, policy: ctx.policy }).suggestions : [];
       review = reviewSection({ result, bomSource: bom.source, replacements, library: ctx.library?.page ?? null, policy: ctx.policy?.page ?? null });
     } catch (e) {
@@ -1250,9 +1164,8 @@ export async function loadPanelData(issueKey) {
   };
 }
 
-// The resolver runs as the viewing user (all REST calls in jira.js / confluence.js use
-// asUser()), so the panel can never show data the user could not open themselves.
-// makeResolver maps each frontend invoke('<name>') call to the function with that name.
+// Panel resolver (invoke('<name>') -> function). Runs as the viewing user, so the panel shows
+// only what the user may open.
 export const panelHandler = makeResolver({
   getPanelData: async ({ context }) => {
     try {
@@ -1281,9 +1194,7 @@ export const panelHandler = makeResolver({
   },
 });
 
-// ---------------------------------------------------------------------------
-// Confluence macro "HW review status": live review status of a Jira issue on a page
-// ---------------------------------------------------------------------------
+// --- Confluence macro "HW review status": live review status of a Jira issue on a page ---
 
 /** A Jira issue key such as PLAT-33519 (project key: a letter, then letters, digits or _). */
 const ISSUE_KEY = /\b([A-Z][A-Z0-9_]{1,9}-[1-9]\d{0,6})\b/g;
@@ -1292,12 +1203,8 @@ const ISSUE_KEY = /\b([A-Z][A-Z0-9_]{1,9}-[1-9]\d{0,6})\b/g;
 const NOT_ISSUE_KEY = /^(UTF|ISO|IEC|IPC|MIL|SHA|JESD|JEDEC|AEC|EN|UL|CISPR|ANSI|IEEE|RFC|AES|TLS|NEMA|DIN|EIA|JIS|GB|DO|CVE)-/;
 
 /**
- * Jira issue keys mentioned on a Confluence page, most reliable first:
- *   1. Jira issue macros (<ac:parameter ac:name="key">PLAT-1</ac:parameter>)
- *   2. links to issues (…/browse/PLAT-1), as in the reports the agent publishes
- *   3. the page title (report titles are "HW design review — PLAT-1 — …")
- *   4. anywhere else in the text
- * Used when the macro has no issue key configured, so it works on a report page as dropped.
+ * Issue keys on a Confluence page, most reliable first: Jira issue macros, /browse/ links,
+ * the title, then the text. Used when the macro has no configured key.
  */
 export function issueKeysOnPage(page) {
   const out = [];
@@ -1324,9 +1231,8 @@ const MACRO_MAX_KEY_TRIES = 3;
 const isMissingIssue = (e) => /^Reading issue .* \(HTTP (403|404)\)/.test(e?.message ?? '');
 
 /**
- * Data for the macro. `config` is the macro configuration ({ issueKey, sections }); `pageId`
- * is the page the macro sits on, read only when no issue key is configured.
- * Everything runs as the viewing user, so the macro never shows an issue the reader cannot open.
+ * Macro data for config { issueKey, sections }; pageId is read only without a configured key.
+ * Runs as the viewing user.
  */
 export async function loadMacroData({ config = {}, pageId }) {
   // Classic macro config stores an untouched CheckboxGroup as undefined and a cleared one as [].
@@ -1375,9 +1281,7 @@ export const macroHandler = makeResolver({
   },
 });
 
-// ---------------------------------------------------------------------------
-// Action: calculate-trace-width (pure calculation, no product access)
-// ---------------------------------------------------------------------------
+// --- Action: calculate-trace-width (pure calculation, no product access) ---
 export async function calculateTraceWidth(payload) {
   try {
     const current = Number(payload.currentA);

@@ -324,7 +324,7 @@ test('report space: spec page first, unreadable spaces skipped, named space and 
   const named = await handlers.publishRevisionComparison({ ...ctx, spaceKey: 'ENG' });
   assert.equal(named.error, undefined, named.error);
   assert.equal(named.space, 'ENG');
-  // No policy, library or spec page → first global space, as before.
+  // No policy, library or spec page → first global space.
   state.policyPage = false;
   state.specSpaceId = undefined;
   const plain = await handlers.publishReviewReport({ ...ctx });

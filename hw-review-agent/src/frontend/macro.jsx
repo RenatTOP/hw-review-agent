@@ -1,14 +1,5 @@
-// "HW review status" Confluence macro (UI Kit).
-//
-// Drop it on any page (a published review report, a project page, a design-review meeting
-// page) to show the CURRENT review status of a Jira issue. Unlike the published report,
-// which is a snapshot, the macro re-runs the review every time the page is viewed, on the
-// issue's latest attachments and the latest "Derating policy" / parts library pages.
-//
-// The backend resolver ("getMacroData" in src/index.js) does the work as the viewing user.
-// The macro never writes anything.
-//
-// UI Kit only renders components exported by @forge/react (no <div>, <table>, etc.).
+// "HW review status" Confluence macro (UI Kit): the live review status of a Jira issue,
+// re-computed on every view by the getMacroData resolver as the viewing user. Read-only.
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
   Badge,
@@ -40,11 +31,7 @@ const SECTION_OPTIONS = [
   { label: 'Bench test result', value: 'tests' },
 ];
 
-/**
- * Classic macro configuration panel (opened with the pencil icon while editing the page).
- * Only the components and props listed for classic config work here; values are saved
- * automatically when the panel closes and are read back with useConfig().
- */
+/** Classic macro config (only classic-config components work); read back with useConfig(). */
 const Config = () => (
   <>
     <Label labelFor="issueKey">Jira issue</Label>

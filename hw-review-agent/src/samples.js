@@ -1,19 +1,12 @@
-// "Try with a sample design": everything a first-time user (or a hackathon judge on a fresh
-// site) needs to see the whole app working in under a minute — a 24 V → 5 V / 6 A buck stage
-// with two BOM revisions and bench measurements, plus the two optional Confluence pages the
-// app reads (company derating policy, approved parts library).
-//
-// Pure functions only (no Forge imports), so this module is unit-tested directly.
+// "Try with a sample design": a 24 V → 5 V / 6 A buck with BOM rev A/B, bench data and the two
+// optional Confluence pages (derating policy, approved parts). Pure functions, no Forge imports.
 import { BOM_REV_A, BOM_REV_B, BENCH_REV_A, APPROVED_PARTS, DERATING_POLICY } from './samples/data.js';
 import { parseCsv } from './engine/index.js';
 
 /** Prefix of every sample attachment, so the app can tell them apart from the user's own files. */
 export const SAMPLE_PREFIX = 'sample-';
 
-/**
- * Files attached to the issue, in upload order. The "revA"/"revB" labels in the names are what
- * the revision comparison uses to tell old from new, whatever order Jira lists them in.
- */
+/** Files to attach, in upload order. "revA"/"revB" in the names orders the revision comparison. */
 export const SAMPLE_FILES = [
   { filename: 'sample-power-board-revA-bom.csv', text: BOM_REV_A, what: 'BOM, revision A' },
   { filename: 'sample-bench-revA.csv', text: BENCH_REV_A, what: 'bench measurements of rev A (12 operating points)' },

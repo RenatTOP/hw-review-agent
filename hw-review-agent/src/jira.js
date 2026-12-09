@@ -1,7 +1,5 @@
-// Jira REST API helpers. By default every call runs as the current user (asUser), so Jira
-// enforces that user's own project permissions — the app can only see and change what they can.
-// The read/comment helpers also accept as = 'app' for the attachment trigger, which has no
-// interactive user: it then acts as the app itself, and only on the issue that fired the event.
+// Jira REST API helpers. Calls run as the current user, so Jira enforces their permissions.
+// as = 'app' is only for contexts without a user (attachment trigger, workflow validator).
 import api, { route } from '@forge/api';
 import { randomUUID } from 'node:crypto';
 import { adfToText } from './adf.js';
@@ -24,10 +22,7 @@ async function ensureOk(response, what) {
   throw new Error(`${what} failed (HTTP ${response.status}). ${detail}`);
 }
 
-/**
- * Load the fields the review needs from one issue.
- * @returns {Promise<{key:string,id:string,summary:string,descriptionText:string,projectId:string,attachments:object[],subtasks:object[]}>}
- */
+/** The issue fields the app needs (description as text and as ADF, attachments, sub-tasks, links, labels). */
 export async function getIssue(issueKey, as = 'user') {
   const response = await client(as)
     .requestJira(route`/rest/api/3/issue/${issueKey}?fields=summary,description,attachment,project,subtasks,issuelinks,labels`, {
@@ -35,7 +30,7 @@ export async function getIssue(issueKey, as = 'user') {
     });
   await ensureOk(response, `Reading issue ${issueKey}`);
   const issue = await response.json();
-  // Summaries of every issue already linked to this one, used to avoid filing duplicate bugs.
+  // Linked issue summaries: used to avoid filing duplicate bugs.
   const linkedSummaries = (issue.fields.issuelinks ?? [])
     .map((l) => (l.inwardIssue ?? l.outwardIssue)?.fields?.summary)
     .filter(Boolean);
@@ -44,7 +39,7 @@ export async function getIssue(issueKey, as = 'user') {
     id: issue.id,
     summary: issue.fields.summary ?? '',
     descriptionText: adfToText(issue.fields.description),
-    // The raw ADF, so callers can append to the description without losing its formatting.
+    // Raw ADF, so the description can be extended without losing formatting.
     descriptionAdf: issue.fields.description ?? null,
     projectId: issue.fields.project?.id,
     attachments: issue.fields.attachment ?? [],
@@ -180,9 +175,8 @@ export async function createSubtask({ projectId, parentKey, issueTypeId, summary
 }
 
 /**
- * A multipart/form-data body with one part named "file", built as a plain Buffer. Forge's
- * requestJira sends Buffers as they are, whereas a streaming form-data object arrives empty
- * ("Required part 'file' is not present"), so the body is assembled here by hand.
+ * multipart/form-data body with one "file" part, as a Buffer: requestJira sends a streaming
+ * form-data object empty ("Required part 'file' is not present").
  * @returns {{body: Buffer, boundary: string}}
  */
 export function multipartFile(filename, text, contentType = 'text/csv') {
@@ -197,8 +191,7 @@ export function multipartFile(filename, text, contentType = 'text/csv') {
 }
 
 /**
- * Attach a text file to an issue (multipart upload, as the user). Jira requires the
- * X-Atlassian-Token: no-check header on this endpoint and the form field to be named "file".
+ * Attach a text file to an issue as the user (needs the X-Atlassian-Token: no-check header).
  * @returns {Promise<{id:string,filename:string}>}
  */
 export async function addAttachment(issueKey, filename, text, contentType = 'text/csv') {

@@ -1,12 +1,5 @@
-// "HW Review" Jira issue panel (UI Kit).
-//
-// The panel asks the backend resolver ("getPanelData" in src/index.js) to run the design
-// review and the bench-test check on the issue's CSV attachments, then shows the verdicts,
-// the findings and an efficiency-vs-load chart. The only thing it writes is the sample design
-// (after the user confirms it in a dialog); publishing reports and filing sub-tasks / bugs
-// stays with the Rovo agent, which asks for confirmation.
-//
-// UI Kit only renders components exported by @forge/react (no <div>, <table>, etc.).
+// "HW Review" Jira issue panel (UI Kit; data from the getPanelData resolver). Read-only except
+// the sample design, which the user confirms in a dialog; publishing stays with the agent.
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
   Badge,
@@ -88,11 +81,7 @@ function Warnings({ warnings }) {
   );
 }
 
-/**
- * "Try with a sample design": shown on an issue without a BOM. A dialog says exactly what will
- * be added, lets the user skip the Confluence pages or pick their space, and only then calls the
- * backend (createSampleDesign), which adds the parameters, the three CSV files and the pages.
- */
+/** "Try with a sample design" for an issue without a BOM: a dialog lists what will be added first. */
 function SampleDesign({ onDone }) {
   const [open, setOpen] = useState(false);
   const [withPages, setWithPages] = useState(true);
@@ -237,10 +226,7 @@ function ReviewTab({ review, onSample }) {
   );
 }
 
-/**
- * "Losses" tab: where the power-stage losses go (per part and mechanism) at both Vin corners,
- * and how they scale with load at the worst corner. Answers "what do I change to gain efficiency?".
- */
+/** "Losses" tab: losses per part and mechanism at both Vin corners, and vs load at the worst one. */
 function LossTab({ losses }) {
   if (!losses) return <EmptyState header="No BOM on this issue" description="Attach a BOM export to see the loss breakdown." />;
   if (losses.error) return <SectionMessage appearance="error" title="Loss breakdown failed"><Text>{losses.error}</Text></SectionMessage>;
@@ -303,11 +289,7 @@ function LossTab({ losses }) {
   );
 }
 
-/**
- * "Headroom" tab: where each operating condition (load, input voltage, ambient) makes the
- * first part reach its derating limit, plus a chart of the most stressed parts for the
- * variable picked with the buttons above it.
- */
+/** "Headroom" tab: first part to reach its limit per condition, plus a chart for the picked one. */
 function HeadroomTab({ headroom }) {
   const [picked, setPicked] = useState(null);
   if (!headroom) return <EmptyState header="No BOM on this issue" description="Attach a BOM export to see the design headroom." />;
