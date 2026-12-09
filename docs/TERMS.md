@@ -25,4 +25,4 @@ _Effective: 9 December 2026_
 7. **Changes.** The app and these terms may change; the current version is published at this
    address. The app may be withdrawn at any time.
 
-Contact: SUPPORT_CONTACT_PLACEHOLDER
+Contact: https://github.com/RenatTOP/hw-review-agent/issues

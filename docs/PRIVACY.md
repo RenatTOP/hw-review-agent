@@ -48,4 +48,4 @@ stay in your site as normal Jira/Confluence content and can be deleted like any 
 
 ## Contact
 
-Questions: SUPPORT_CONTACT_PLACEHOLDER
+Questions: https://github.com/RenatTOP/hw-review-agent/issues
